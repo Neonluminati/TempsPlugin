@@ -1,0 +1,43 @@
+{
+  "$schema": "https://schemas.macro-deck.app/plugin-manifest-v1.schema.json",
+  "manifestVersion": 1,
+  "id": "dev.neonluminati.temps",
+  "name": "Computer Temps",
+  "version": "1.0.0",
+  "description": "A deck bar with CPU, GPU, and SSD temperatures from the Linux hardware sensors on this computer.",
+  "icon": "Assets/icon.svg",
+  "entrypoints": {
+    "linux-x64": {
+      "executable": "runtimes/linux-x64/TempsPlugin.dll",
+      "runtime": {
+        "kind": "FrameworkDependent",
+        "dotnetVersion": "10.0"
+      }
+    },
+    "linux-arm64": {
+      "executable": "runtimes/linux-arm64/TempsPlugin.dll",
+      "runtime": {
+        "kind": "FrameworkDependent",
+        "dotnetVersion": "10.0"
+      }
+    }
+  },
+  "publisher": {
+    "name": "Neonluminati"
+  },
+  "license": "MIT",
+  "homepage": "https://github.com/Neonluminati/TempsPlugin",
+  "repository": "https://github.com/Neonluminati/TempsPlugin",
+  "compatibility": {
+    "macroDeck": ">=3.0.0-0"
+  },
+  "permissions": [
+    "host:widget-types",
+    "host:variables"
+  ],
+  "ai": {
+    "interaction": false,
+    "generatedContent": false,
+    "generatedAssets": false
+  }
+}
