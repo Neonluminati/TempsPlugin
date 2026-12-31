@@ -30,6 +30,7 @@ internal static class WidgetConfigView
 		var showRamUsage = new UiState<bool>(settings.ShowRamUsage);
 		var showCpu = new UiState<bool>(settings.ShowCpu);
 		var showGpu = new UiState<bool>(settings.ShowGpu);
+		var showCoolant = new UiState<bool>(settings.ShowCoolant);
 		var showRam = new UiState<bool>(settings.ShowRam);
 		var showEachRam = new UiState<bool>(settings.ShowEachRam);
 		var stackRam = new UiState<bool>(settings.ShowStackedRam);
@@ -114,6 +115,7 @@ internal static class WidgetConfigView
 					new UiBooleanInput { Key = "showSubtitle", Label = "Show subtitle", Binding = Bind.To(showSubtitle) },
 					new UiBooleanInput { Key = "showCpu", Label = "Show CPU on wide tiles", Binding = Bind.To(showCpu) },
 					new UiBooleanInput { Key = "showGpu", Label = "Show GPU on wide tiles", Binding = Bind.To(showGpu) },
+					new UiBooleanInput { Key = "showCoolant", Label = "Show coolant temp", Binding = Bind.To(showCoolant) },
 					new UiBooleanInput { Key = "showRam", Label = "Show RAM on wide tiles", Binding = Bind.To(showRam) },
 					new UiBooleanInput { Key = "showEachRam", Label = "Show each RAM module", Binding = Bind.To(showEachRam) },
 					new UiBooleanInput
@@ -133,6 +135,7 @@ internal static class WidgetConfigView
 					NameField("nameCpuTemp", "CPU temp name", settings.Name("nameCpuTemp", "CPU Temp")),
 					NameField("nameGpuLoad", "GPU load name", settings.Name("nameGpuLoad", "GPU Load")),
 					NameField("nameGpuTemp", "GPU temp name", settings.Name("nameGpuTemp", "GPU Temp")),
+					NameField("nameCoolant", "Coolant name", settings.Name("nameCoolant", "Coolant")),
 					NameField("nameRamUsage", "RAM usage name", settings.Name("nameRamUsage", "RAM Usage")),
 					NameField("nameRamTemp", "RAM temp name", settings.Name("nameRamTemp", "RAM Temp")),
 					NameField("nameSsdTemp", "SSD temp name", settings.Name("nameSsdTemp", "SSD Temp"))

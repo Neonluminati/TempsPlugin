@@ -4,8 +4,9 @@ using TempsPlugin;
 
 if (args.Contains("--read"))
 {
+	CoolantReader.ReadNow();
 	var reading = SensorReader.Read();
-	Console.WriteLine($"CPU {Format(reading.Cpu)} | GPU {Format(reading.Gpu)} | RAM {Format(reading.Ram)} | SSD {Format(reading.Ssd)}");
+	Console.WriteLine($"CPU {Format(reading.Cpu)} | GPU {Format(reading.Gpu)} | Coolant {Format(reading.Coolant)} | RAM {Format(reading.Ram)} | SSD {Format(reading.Ssd)}");
 	foreach (var module in reading.Rams)
 	{
 		Console.WriteLine($"  {module.Id} {module.Label} {module.Model} {module.Celsius:0.0}°C");

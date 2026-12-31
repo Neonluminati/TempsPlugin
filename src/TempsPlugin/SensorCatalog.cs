@@ -8,6 +8,7 @@ internal static class SensorCatalog
 		{
 			("cpu", "CPU", "CPU Temp"),
 			("gpu", "GPU", "GPU Temp"),
+			("coolant", "Coolant", "Coolant"),
 			("ram", "Hottest RAM", "RAM Temp"),
 			("ramboth", "Both RAM slots", "RAM"),
 			("ssd", "Hottest SSD", "SSD Temp")
@@ -50,7 +51,7 @@ internal static class SensorCatalog
 		}
 
 		if (title is "CPU Temp" or "GPU Temp" or "SSD Temp" or "RAM Temp" or "Temps"
-			or "CPU" or "GPU" or "SSD" or "RAM" or "Hottest SSD" or "Hottest RAM" or "Both RAM slots")
+			or "CPU" or "GPU" or "SSD" or "RAM" or "Coolant" or "Hottest SSD" or "Hottest RAM" or "Both RAM slots")
 		{
 			return true;
 		}

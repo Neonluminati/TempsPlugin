@@ -31,6 +31,7 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 		    "showRamUsage": { "type": "boolean" },
 		    "showCpu": { "type": "boolean" },
 		    "showGpu": { "type": "boolean" },
+		    "showCoolant": { "type": "boolean" },
 		    "showRam": { "type": "boolean" },
 		    "showEachRam": { "type": "boolean" },
 		    "stackRam": { "type": "boolean" },
@@ -68,6 +69,7 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 		  "showRamUsage": true,
 		  "showCpu": true,
 		  "showGpu": true,
+		  "showCoolant": true,
 		  "showRam": true,
 		  "showEachRam": true,
 		  "stackRam": false,
@@ -95,6 +97,7 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 	private readonly UiState<UsageSnapshot> _usage = new(UsageSnapshot.Empty);
 	private readonly UiState<IReadOnlyList<double>> _cpuHistory = new([]);
 	private readonly UiState<IReadOnlyList<double>> _gpuHistory = new([]);
+	private readonly UiState<IReadOnlyList<double>> _coolantHistory = new([]);
 	private readonly UiState<IReadOnlyList<double>> _ssdHistory = new([]);
 	private readonly UiState<IReadOnlyList<double>> _ramHistory = new([]);
 	private readonly UiState<IReadOnlyList<double>> _cpuLoadHistory = new([]);
@@ -117,6 +120,8 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 			with { Id = "cpu", DisplayName = "CPU temperature", Unit = "°C" },
 		VariableDefinition.Eager("temps_gpu", VariableType.Numeric, decimalPlaces: 0, refreshInterval: TimeSpan.FromSeconds(1))
 			with { Id = "gpu", DisplayName = "GPU temperature", Unit = "°C" },
+		VariableDefinition.Eager("temps_coolant", VariableType.Numeric, decimalPlaces: 0, refreshInterval: TimeSpan.FromSeconds(1))
+			with { Id = "coolant", DisplayName = "Coolant temperature", Unit = "°C" },
 		VariableDefinition.Eager("temps_ssd", VariableType.Numeric, decimalPlaces: 0, refreshInterval: TimeSpan.FromSeconds(1))
 			with { Id = "ssd", DisplayName = "Hottest SSD temperature", Unit = "°C" },
 		VariableDefinition.Eager("temps_ram", VariableType.Numeric, decimalPlaces: 0, refreshInterval: TimeSpan.FromSeconds(1))
@@ -225,6 +230,7 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 		{
 			"cpu" => Number(reading.Cpu),
 			"gpu" => Number(reading.Gpu),
+			"coolant" => Number(reading.Coolant),
 			"ssd" => Number(reading.Ssd),
 			"ram" => Number(reading.Ram),
 			_ => VariableReading.Unavailable
@@ -346,6 +352,11 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 		if (settings.ShowGpu)
 		{
 			children.Add(Graph("dash-gpu-temp", sample, settings, () => settings.Name("nameGpuTemp", "GPU Temp"), () => Current(sample).Gpu, () => History(sample, "gpu")));
+		}
+
+		if (settings.ShowCoolant)
+		{
+			children.Add(Graph("dash-coolant", sample, settings, () => settings.Name("nameCoolant", "Coolant"), () => Current(sample).Coolant, () => History(sample, "coolant")));
 		}
 
 		if (settings.ShowRamUsage)
@@ -540,6 +551,11 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 			children.Add(Graph("gpu", sample, settings, () => settings.Name("nameGpuTemp", "GPU Temp"), () => Current(sample).Gpu, () => History(sample, "gpu")));
 		}
 
+		if (settings.ShowCoolant)
+		{
+			children.Add(Graph("coolant", sample, settings, () => settings.Name("nameCoolant", "Coolant"), () => Current(sample).Coolant, () => History(sample, "coolant")));
+		}
+
 		if (settings.ShowRam && settings.ShowEachRam)
 		{
 			foreach (var module in Current(sample).Rams.Where(module => settings.IsModuleVisible(module.Id)))
@@ -656,7 +672,7 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 				Text = text,
 				Size = UiSize.FromBasis(basis, Math.Max(basis, 0.18)),
 				Role = UiComponentTextRoles.Secondary,
-				Align = UiComponentAlignments.End,
+				Align = UiComponentAlignments.Start,
 				MaxLines = 1
 			};
 		}
@@ -667,7 +683,7 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 			Text = text,
 			Size = UiSize.FromBasis(basis, Math.Max(basis, 0.18)),
 			Color = settings.NameColor,
-			Align = UiComponentAlignments.End,
+			Align = UiComponentAlignments.Start,
 			MaxLines = 1
 		};
 	}
@@ -709,6 +725,7 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 			return sensor switch
 			{
 				"gpu" => [42, 43, 45, 44, 46, 48, 47, 49, 48],
+				"coolant" => [33, 34, 34, 35, 36, 35, 36, 36, 36],
 				"ram" or "ramboth" or "ram1" => [40, 41, 42, 43, 44, 43, 44, 45, 44],
 				"ram2" => [38, 39, 40, 41, 42, 41, 42, 42, 42],
 				"ssd" or "nvme0" => [36, 37, 38, 38, 39, 40, 41, 40, 41],
@@ -723,6 +740,7 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 		return sensor switch
 		{
 			"gpu" => _gpuHistory.Value,
+			"coolant" => _coolantHistory.Value,
 			"ssd" => _ssdHistory.Value,
 			"ram" => _ramHistory.Value,
 			"cpu" => _cpuHistory.Value,
@@ -752,6 +770,7 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 			_usage.Value = usage;
 			Push(_cpuHistory, reading.Cpu);
 			Push(_gpuHistory, reading.Gpu);
+			Push(_coolantHistory, reading.Coolant);
 			Push(_ssdHistory, reading.Ssd);
 			Push(_ramHistory, reading.Ram);
 			Push(_cpuLoadHistory, usage.CpuLoad);

@@ -3,14 +3,16 @@ namespace TempsPlugin;
 internal sealed record TempSnapshot(
 	double? Cpu,
 	double? Gpu,
+	double? Coolant,
 	IReadOnlyList<DriveTemp> Ssds,
 	IReadOnlyList<DriveTemp> Rams)
 {
-	public static TempSnapshot Empty { get; } = new(null, null, [], []);
+	public static TempSnapshot Empty { get; } = new(null, null, null, [], []);
 
 	public static TempSnapshot Sample { get; } = new(
 		62,
 		48,
+		36,
 		[
 			new DriveTemp("nvme0", "960 EVO", "Samsung SSD 960 EVO 250GB", 41),
 			new DriveTemp("nvme1", "980", "Samsung SSD 980 1TB", 38),
@@ -30,8 +32,8 @@ internal sealed record TempSnapshot(
 	{
 		get
 		{
-			double? hottest = Cpu ?? Gpu ?? Ssd ?? Ram;
-			foreach (var value in new[] { Cpu, Gpu, Ssd, Ram })
+			double? hottest = Cpu ?? Gpu ?? Coolant ?? Ssd ?? Ram;
+			foreach (var value in new[] { Cpu, Gpu, Coolant, Ssd, Ram })
 			{
 				if (value is double reading && (hottest is null || reading > hottest))
 				{
@@ -54,6 +56,7 @@ internal sealed record TempSnapshot(
 		"gpu" => Gpu,
 		"ssd" => Ssd,
 		"ram" or "ramboth" => Ram,
+		"coolant" => Coolant,
 		"cpu" => Cpu,
 		_ => Drive(sensor)?.Celsius ?? Module(sensor)?.Celsius
 	};

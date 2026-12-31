@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.8
+
+- Put graph names back in the top left.
+- Add a coolant temperature option from kernel cooler sensors, liquidctl, a Commander control app, or a Corsair Commander when no other app is using it.
+
 ## 1.0.7
 
 - List each SSD and RAM module so it can be shown or hidden, with a custom name.

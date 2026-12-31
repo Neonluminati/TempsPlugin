@@ -69,7 +69,7 @@ internal static partial class SensorReader
 			}
 		}
 
-		return new TempSnapshot(cpu, gpu, UniqueLabels(drives), LabelRam(rams));
+		return new TempSnapshot(cpu, gpu, CoolantReader.Read(), UniqueLabels(drives), LabelRam(rams));
 	}
 
 	private static bool IsRam(string name)

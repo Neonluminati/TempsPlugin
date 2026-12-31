@@ -15,6 +15,7 @@ internal sealed class WidgetSettings
 	public bool ShowRamUsage { get; init; } = true;
 	public bool ShowCpu { get; init; } = true;
 	public bool ShowGpu { get; init; } = true;
+	public bool ShowCoolant { get; init; } = true;
 	public bool ShowRam { get; init; } = true;
 	public bool ShowEachRam { get; init; } = true;
 	public bool StackRam { get; init; }
@@ -91,6 +92,7 @@ internal sealed class WidgetSettings
 			ShowRamUsage = ReadBool(data, "showRamUsage", true),
 			ShowCpu = ReadBool(data, "showCpu", true),
 			ShowGpu = ReadBool(data, "showGpu", true),
+			ShowCoolant = ReadBool(data, "showCoolant", true),
 			ShowRam = ReadBool(data, "showRam", true),
 			ShowEachRam = ReadBool(data, "showEachRam", true),
 			StackRam = ReadBool(data, "stackRam", false),
