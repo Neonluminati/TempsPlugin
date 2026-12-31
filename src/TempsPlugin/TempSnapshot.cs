@@ -11,8 +11,10 @@ internal sealed record TempSnapshot(
 		62,
 		48,
 		[
-			new DriveTemp("nvme0", "NVMe", 41),
-			new DriveTemp("sda", "SATA", 38)
+			new DriveTemp("nvme0", "960 EVO", "Samsung SSD 960 EVO 250GB", 41),
+			new DriveTemp("nvme1", "980", "Samsung SSD 980 1TB", 38),
+			new DriveTemp("sda", "sda", "SATA SSD", 36),
+			new DriveTemp("sdb", "sdb", "SATA SSD", 35)
 		]);
 
 	public double? Ssd
@@ -48,4 +50,15 @@ internal sealed record TempSnapshot(
 			return hottest;
 		}
 	}
+
+	public DriveTemp? Drive(string id)
+		=> Ssds.FirstOrDefault(drive => string.Equals(drive.Id, id, StringComparison.OrdinalIgnoreCase));
+
+	public double? ValueOf(string sensor) => sensor switch
+	{
+		"gpu" => Gpu,
+		"ssd" => Ssd,
+		"cpu" => Cpu,
+		_ => Drive(sensor)?.Celsius
+	};
 }

@@ -8,7 +8,7 @@ if (args.Contains("--read"))
 	Console.WriteLine($"CPU {Format(reading.Cpu)} | GPU {Format(reading.Gpu)} | SSD {Format(reading.Ssd)}");
 	foreach (var drive in reading.Ssds)
 	{
-		Console.WriteLine($"  {drive.Id} {drive.Label} {drive.Celsius:0.0}°C");
+		Console.WriteLine($"  {drive.Id} {drive.ChoiceLabel} {drive.Celsius:0.0}°C");
 	}
 
 	return;

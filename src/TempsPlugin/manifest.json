@@ -3,8 +3,8 @@
   "manifestVersion": 1,
   "id": "dev.neonluminati.temps",
   "name": "Computer Temps",
-  "version": "1.0.2",
-  "description": "History graphs of CPU, GPU, and SSD temperatures from the Linux hardware sensors on this computer.",
+  "version": "1.0.3",
+  "description": "History graphs of CPU, GPU, and each SSD temperature from the Linux hardware sensors on this computer.",
   "icon": "Assets/icon.svg",
   "entrypoints": {
     "linux-x64": {

@@ -8,9 +8,9 @@ The same package runs on Linux x64 and Linux arm64.
 
 ## What it shows
 
-- A deck widget that graphs CPU, GPU, or SSD temperature the same way the built-in History Graph widgets graph load.
-- A single cell shows one sensor. Stretch the widget across a row to graph CPU, GPU, and SSD side by side.
-- Widget settings for title, subtitle, which sensors to show, the temperature scale, accent colour, thresholds, background, and actions, in the same way as the built-in load graphs.
+- A deck widget that graphs CPU, GPU, or a chosen SSD temperature the same way the built-in History Graph widgets graph load.
+- A single cell shows one device. Stretch the widget across a row to graph CPU, GPU, and each SSD side by side, labelled with the drive name.
+- Widget settings for the device, title, subtitle, which sensors to show, the temperature scale, accent colour, thresholds, background, and actions, in the same way as the built-in load graphs. The title starts as the device name and can be changed.
 - Variables `temps_cpu`, `temps_gpu`, and `temps_ssd` if you want the numbers on other buttons. `temps_ssd` is the hottest SSD.
 
 Supported sensors include AMD and Intel CPU chips, AMD, NVIDIA, and Intel graphics, NVMe drives, and SATA SSDs that publish `drivetemp`. A machine that does not expose one of those sensors shows a dash for that reading.

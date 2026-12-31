@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.3
+
+- Let the widget pick the CPU, GPU, or a specific SSD, named by model and device.
+- Name the graph after the selected device, and keep the title editable.
+- Graph each SSD on a wide tile so every drive is identifiable.
+
 ## 1.0.2
 
 - Fix the widget settings panel so the configuration fields appear.

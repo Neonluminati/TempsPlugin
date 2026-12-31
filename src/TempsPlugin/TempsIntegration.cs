@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using MacroDeck.Sdk;
 using MacroDeck.Sdk.Actions;
@@ -43,14 +44,14 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 
 	private const string DefaultData = """
 		{
-		  "title": "CPU Temp",
+		  "title": "",
 		  "subtitle": "",
 		  "showSubtitle": true,
 		  "sensor": "cpu",
 		  "showCpu": true,
 		  "showGpu": true,
 		  "showSsd": true,
-		  "showEachSsd": false,
+		  "showEachSsd": true,
 		  "minValue": 30,
 		  "maxValue": 95,
 		  "accentColor": "#8b5cf6",
@@ -67,6 +68,7 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 	private readonly UiState<IReadOnlyList<double>> _cpuHistory = new([]);
 	private readonly UiState<IReadOnlyList<double>> _gpuHistory = new([]);
 	private readonly UiState<IReadOnlyList<double>> _ssdHistory = new([]);
+	private readonly ConcurrentDictionary<string, UiState<IReadOnlyList<double>>> _driveHistory = new(StringComparer.OrdinalIgnoreCase);
 	private Task _loop = Task.CompletedTask;
 	private string? _widgetTypeId;
 
@@ -118,7 +120,7 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 			new WidgetTypeDescriptor(
 				"bar",
 				"Computer Temps",
-				"CPU, GPU, and SSD temperatures. Stretch it across a row for the full bar.",
+				"CPU, GPU, and each SSD temperature. Stretch it across a row for the full bar.",
 				DefaultData: DefaultData,
 				DataSchema: Schema,
 				HasConfiguration: true)
@@ -209,7 +211,13 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 			Background = settings.BackgroundColor,
 			Children =
 			[
-				Graph("compact-graph", sample, settings, settings.Title, () => settings.ValueOf(Current(sample)), () => History(sample, settings.Sensor))
+				Graph(
+					"compact-graph",
+					sample,
+					settings,
+					() => settings.DisplayTitle(Current(sample)),
+					() => settings.ValueOf(Current(sample)),
+					() => History(sample, settings.Sensor))
 			]
 		},
 		Variants =
@@ -236,21 +244,35 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 		var children = new List<UiElement>();
 		if (settings.ShowCpu)
 		{
-			children.Add(Graph("cpu", sample, settings, "CPU Temp", () => Current(sample).Cpu, () => History(sample, "cpu")));
+			children.Add(Graph("cpu", sample, settings, () => "CPU Temp", () => Current(sample).Cpu, () => History(sample, "cpu")));
 		}
 
 		if (settings.ShowGpu)
 		{
-			children.Add(Graph("gpu", sample, settings, "GPU Temp", () => Current(sample).Gpu, () => History(sample, "gpu")));
+			children.Add(Graph("gpu", sample, settings, () => "GPU Temp", () => Current(sample).Gpu, () => History(sample, "gpu")));
 		}
 
-		if (settings.ShowSsd)
+		if (settings.ShowSsd && settings.ShowEachSsd)
 		{
-			children.Add(Graph("ssd", sample, settings, "SSD Temp", () => Current(sample).Ssd, () => History(sample, "ssd")));
+			foreach (var drive in Current(sample).Ssds)
+			{
+				var id = drive.Id;
+				children.Add(Graph(
+					id,
+					sample,
+					settings,
+					() => Current(sample).Drive(id)?.Label ?? id,
+					() => Current(sample).Drive(id)?.Celsius,
+					() => History(sample, id)));
+			}
+		}
+		else if (settings.ShowSsd)
+		{
+			children.Add(Graph("ssd", sample, settings, () => "SSD Temp", () => Current(sample).Ssd, () => History(sample, "ssd")));
 		}
 
 		return children.Count == 0
-			? [Graph("temp", sample, settings, settings.Title, () => Current(sample).Hottest, () => History(sample, "cpu"))]
+			? [Graph("temp", sample, settings, () => settings.DisplayTitle(Current(sample)), () => settings.ValueOf(Current(sample)), () => History(sample, settings.Sensor))]
 			: [.. children];
 	}
 
@@ -258,7 +280,7 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 		string key,
 		bool sample,
 		WidgetSettings settings,
-		string title,
+		Func<string> title,
 		Func<double?> value,
 		Func<IReadOnlyList<double>> history) => new()
 	{
@@ -288,7 +310,7 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 					new UiTextRun
 					{
 						Key = $"{key}-title",
-						Text = string.IsNullOrWhiteSpace(title) ? settings.Title : title,
+						Text = UiText.From(title),
 						Size = UiSize.FromBasis(0.1, 0.18),
 						Role = UiComponentTextRoles.Secondary,
 						MaxLines = 1
@@ -325,7 +347,10 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 			return sensor switch
 			{
 				"gpu" => [42, 43, 45, 44, 46, 48, 47, 49, 48],
-				"ssd" => [36, 37, 38, 38, 39, 40, 41, 40, 41],
+				"ssd" or "nvme0" => [36, 37, 38, 38, 39, 40, 41, 40, 41],
+				"nvme1" => [34, 35, 36, 35, 37, 38, 37, 38, 38],
+				"sda" => [33, 34, 34, 35, 36, 36, 35, 36, 36],
+				"sdb" => [32, 33, 33, 34, 35, 34, 35, 35, 35],
 				_ => [52, 54, 55, 57, 56, 58, 60, 59, 62]
 			};
 		}
@@ -335,7 +360,8 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 		{
 			"gpu" => _gpuHistory.Value,
 			"ssd" => _ssdHistory.Value,
-			_ => _cpuHistory.Value
+			"cpu" => _cpuHistory.Value,
+			_ => _driveHistory.TryGetValue(sensor, out var history) ? history.Value : []
 		};
 	}
 
@@ -362,6 +388,11 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 			Push(_cpuHistory, reading.Cpu);
 			Push(_gpuHistory, reading.Gpu);
 			Push(_ssdHistory, reading.Ssd);
+			foreach (var drive in reading.Ssds)
+			{
+				var history = _driveHistory.GetOrAdd(drive.Id, _ => new UiState<IReadOnlyList<double>>([]));
+				Push(history, drive.Celsius);
+			}
 		}
 		catch (Exception exception)
 		{

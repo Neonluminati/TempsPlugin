@@ -10,8 +10,17 @@ internal static class WidgetConfigView
 {
 	public static UiElement Build(JsonElement data)
 	{
+		var snapshot = SensorReader.Read();
+		if (snapshot.Ssds.Count == 0)
+		{
+			snapshot = TempSnapshot.Sample;
+		}
+
 		var settings = WidgetSettings.Read(data);
-		var title = new UiState<string>(settings.Title);
+		var titleValue = SensorCatalog.IsAutoTitle(settings.Title, snapshot)
+			? SensorCatalog.TitleFor(settings.Sensor, snapshot)
+			: settings.Title;
+		var title = new UiState<string>(titleValue);
 		var subtitle = new UiState<string>(settings.Subtitle);
 		var showSubtitle = new UiState<bool>(settings.ShowSubtitle);
 		var sensor = new UiState<string>(settings.Sensor);
@@ -24,6 +33,7 @@ internal static class WidgetConfigView
 		var thresholdsEnabled = new UiState<bool>(settings.ThresholdsEnabled);
 		var thresholds = new UiState<UiThresholds>(settings.Thresholds ?? DefaultThresholds());
 		var flows = new UiState<JsonElement>(ReadFlows(data));
+		var options = SensorOptions(snapshot, settings.Sensor);
 
 		return new UiWidgetConfiguration
 		{
@@ -36,16 +46,30 @@ internal static class WidgetConfigView
 					new UiChoiceInput
 					{
 						Key = "sensor",
-						Label = "Sensor",
-						Binding = Bind.To(sensor),
-						Options = new UiOption[]
-						{
-							UiOption.Of("cpu", "CPU"),
-							UiOption.Of("gpu", "GPU"),
-							UiOption.Of("ssd", "SSD")
-						}
+						Label = "Device",
+						Description = "Pick the CPU, GPU, or a specific drive. A single cell graphs this device.",
+						Binding = Bind.Custom(
+							() => sensor.Value,
+							value =>
+							{
+								var previous = sensor.Value;
+								sensor.Value = value;
+								if (SensorCatalog.IsAutoTitle(title.Value, snapshot)
+									|| string.Equals(title.Value, SensorCatalog.TitleFor(previous, snapshot), StringComparison.OrdinalIgnoreCase))
+								{
+									title.Value = SensorCatalog.TitleFor(value, snapshot);
+								}
+							}),
+						Options = options
 					},
-					new UiStringInput { Key = "title", Label = "Title", Binding = Bind.To(title) },
+					new UiStringInput
+					{
+						Key = "title",
+						Label = "Title",
+						Description = "Starts as the device name. Type a different name to keep it.",
+						Placeholder = "Device name",
+						Binding = Bind.To(title)
+					},
 					new UiStringInput { Key = "subtitle", Label = "Subtitle", Binding = Bind.To(subtitle) },
 					new UiBooleanInput { Key = "showSubtitle", Label = "Show subtitle", Binding = Bind.To(showSubtitle) },
 					new UiBooleanInput { Key = "showCpu", Label = "Show CPU on wide tiles", Binding = Bind.To(showCpu) },
@@ -81,6 +105,20 @@ internal static class WidgetConfigView
 				Children = [new UiActionsListEditor { Key = "flows", Binding = Bind.To(flows), CanRun = true }]
 			}
 		};
+	}
+
+	private static UiOption[] SensorOptions(TempSnapshot snapshot, string selected)
+	{
+		var options = SensorCatalog.Options(snapshot)
+			.Select(option => UiOption.Of(option.Id, option.Choice))
+			.ToList();
+		if (!string.IsNullOrWhiteSpace(selected)
+			&& options.All(option => !string.Equals(option.Value, selected, StringComparison.OrdinalIgnoreCase)))
+		{
+			options.Add(UiOption.Of(selected, selected));
+		}
+
+		return [.. options];
 	}
 
 	private static UiThresholds DefaultThresholds() => new(

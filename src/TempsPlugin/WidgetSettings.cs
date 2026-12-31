@@ -5,14 +5,14 @@ namespace TempsPlugin;
 
 internal sealed class WidgetSettings
 {
-	public string Title { get; init; } = "CPU Temp";
+	public string Title { get; init; } = "";
 	public string Subtitle { get; init; } = "";
 	public bool ShowSubtitle { get; init; } = true;
 	public string Sensor { get; init; } = "cpu";
 	public bool ShowCpu { get; init; } = true;
 	public bool ShowGpu { get; init; } = true;
 	public bool ShowSsd { get; init; } = true;
-	public bool ShowEachSsd { get; init; }
+	public bool ShowEachSsd { get; init; } = true;
 	public double MinValue { get; init; } = 30;
 	public double MaxValue { get; init; } = 95;
 	public string AccentColor { get; init; } = "#8b5cf6";
@@ -44,7 +44,7 @@ internal sealed class WidgetSettings
 			ShowCpu = ReadBool(data, "showCpu", true),
 			ShowGpu = ReadBool(data, "showGpu", true),
 			ShowSsd = ReadBool(data, "showSsd", true),
-			ShowEachSsd = ReadBool(data, "showEachSsd", false),
+			ShowEachSsd = ReadBool(data, "showEachSsd", true),
 			MinValue = ReadNumber(data, "minValue", 30),
 			MaxValue = ReadNumber(data, "maxValue", 95),
 			AccentColor = ReadString(data, "accentColor") ?? Default.AccentColor,
@@ -73,12 +73,10 @@ internal sealed class WidgetSettings
 		return string.IsNullOrWhiteSpace(color) ? AccentColor : color;
 	}
 
-	public double? ValueOf(TempSnapshot reading) => Sensor switch
-	{
-		"gpu" => reading.Gpu,
-		"ssd" => reading.Ssd,
-		_ => reading.Cpu ?? reading.Hottest
-	};
+	public double? ValueOf(TempSnapshot reading) => reading.ValueOf(Sensor) ?? (Sensor is "cpu" ? reading.Hottest : null);
+
+	public string DisplayTitle(TempSnapshot reading)
+		=> SensorCatalog.IsAutoTitle(Title, reading) ? SensorCatalog.TitleFor(Sensor, reading) : Title;
 
 	public IReadOnlyList<double> Normalize(IReadOnlyList<double> values)
 	{

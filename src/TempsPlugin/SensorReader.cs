@@ -93,7 +93,7 @@ internal static partial class SensorReader
 		var model = ReadText(Path.Combine(chip, "device", "model"));
 		var id = Sanitize(device);
 		var label = ShortLabel(model, device);
-		return new DriveTemp(id, label, celsius);
+		return new DriveTemp(id, label, model.Trim(), celsius);
 	}
 
 	private static bool IsRotational(string chip)
@@ -155,7 +155,7 @@ internal static partial class SensorReader
 			return device;
 		}
 
-		return label.Length <= 10 ? label : device;
+		return label.Length <= 12 ? label : device;
 	}
 
 	private static string Sanitize(string value)
