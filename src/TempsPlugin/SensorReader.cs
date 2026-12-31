@@ -18,6 +18,7 @@ internal static partial class SensorReader
 		double? gpu = null;
 		var gpuScore = -1;
 		var drives = new List<DriveTemp>();
+		var rams = new List<(string Device, string Model, double Celsius)>();
 
 		foreach (var chip in Directory.EnumerateDirectories(HwmonRoot))
 		{
@@ -58,11 +59,21 @@ internal static partial class SensorReader
 				{
 					drives.Add(drive);
 				}
+
+				continue;
+			}
+
+			if (IsRam(name))
+			{
+				rams.Add(ReadRam(chip, temps));
 			}
 		}
 
-		return new TempSnapshot(cpu, gpu, UniqueLabels(drives));
+		return new TempSnapshot(cpu, gpu, UniqueLabels(drives), LabelRam(rams));
 	}
+
+	private static bool IsRam(string name)
+		=> name is "spd5118" or "ee1004" or "jc42" || name.StartsWith("jc42", StringComparison.OrdinalIgnoreCase);
 
 	private static bool IsCpu(string name)
 		=> name is "k10temp" or "zenpower" or "coretemp" or "cpu_thermal" or "soc_thermal";
@@ -94,6 +105,79 @@ internal static partial class SensorReader
 		var id = Sanitize(device);
 		var label = ShortLabel(model, device);
 		return new DriveTemp(id, label, model.Trim(), celsius);
+	}
+
+	private static (string Device, string Model, double Celsius) ReadRam(
+		string chip,
+		IReadOnlyList<(string Label, double Value)> temps)
+	{
+		var device = Path.GetFileName(ReadLink(Path.Combine(chip, "device")));
+		if (string.IsNullOrWhiteSpace(device))
+		{
+			device = Path.GetFileName(chip);
+		}
+
+		return (device, ReadRamModel(chip), temps[0].Value);
+	}
+
+	private static string ReadRamModel(string chip)
+	{
+		try
+		{
+			var path = Path.Combine(chip, "device", "eeprom");
+			if (!File.Exists(path))
+			{
+				return "";
+			}
+
+			var data = File.ReadAllBytes(path);
+			if (data.Length > 550 && data[2] == 0x12)
+			{
+				return Ascii(data, 521, 30);
+			}
+
+			if (data.Length > 348)
+			{
+				return Ascii(data, 329, 20);
+			}
+		}
+		catch (IOException)
+		{
+		}
+		catch (UnauthorizedAccessException)
+		{
+		}
+
+		return "";
+	}
+
+	private static string Ascii(byte[] data, int start, int length)
+	{
+		var chars = new char[length];
+		var count = 0;
+		for (var i = 0; i < length && start + i < data.Length; i++)
+		{
+			var value = data[start + i];
+			if (value is >= 32 and < 127)
+			{
+				chars[count++] = (char)value;
+			}
+		}
+
+		return new string(chars, 0, count).Trim();
+	}
+
+	private static IReadOnlyList<DriveTemp> LabelRam(List<(string Device, string Model, double Celsius)> rams)
+	{
+		return rams
+			.OrderBy(ram => ram.Device, StringComparer.Ordinal)
+			.Select((ram, index) =>
+			{
+				var id = $"ram{index + 1}";
+				var label = $"RAM {index + 1}";
+				return new DriveTemp(id, label, ram.Model, ram.Celsius);
+			})
+			.ToArray();
 	}
 
 	private static bool IsRotational(string chip)

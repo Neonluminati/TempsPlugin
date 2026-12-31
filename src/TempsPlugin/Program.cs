@@ -5,7 +5,12 @@ using TempsPlugin;
 if (args.Contains("--read"))
 {
 	var reading = SensorReader.Read();
-	Console.WriteLine($"CPU {Format(reading.Cpu)} | GPU {Format(reading.Gpu)} | SSD {Format(reading.Ssd)}");
+	Console.WriteLine($"CPU {Format(reading.Cpu)} | GPU {Format(reading.Gpu)} | RAM {Format(reading.Ram)} | SSD {Format(reading.Ssd)}");
+	foreach (var module in reading.Rams)
+	{
+		Console.WriteLine($"  {module.Id} {module.Label} {module.Model} {module.Celsius:0.0}°C");
+	}
+
 	foreach (var drive in reading.Ssds)
 	{
 		Console.WriteLine($"  {drive.Id} {drive.ChoiceLabel} {drive.Celsius:0.0}°C");

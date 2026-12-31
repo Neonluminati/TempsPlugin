@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.4
+
+- Centre the temperature numbers and names on the widget.
+- Add size and colour options for the names and the numbers.
+- Add a Celsius or Fahrenheit option.
+- Read RAM temperatures and let the widget graph each module.
+- Add an option to show both RAM slots on one tile, RAM 1 on top and RAM 2 on the bottom.
+
 ## 1.0.3
 
 - Let the widget pick the CPU, GPU, or a specific SSD, named by model and device.

@@ -8,8 +8,18 @@ internal static class SensorCatalog
 		{
 			("cpu", "CPU", "CPU Temp"),
 			("gpu", "GPU", "GPU Temp"),
+			("ram", "Hottest RAM", "RAM Temp"),
+			("ramboth", "Both RAM slots", "RAM"),
 			("ssd", "Hottest SSD", "SSD Temp")
 		};
+
+		foreach (var module in snapshot.Rams)
+		{
+			var choice = string.IsNullOrWhiteSpace(module.Model)
+				? module.Label
+				: $"{module.Label}: {module.Model}";
+			options.Add((module.Id, choice, module.Label));
+		}
 
 		foreach (var drive in snapshot.Ssds)
 		{
@@ -39,7 +49,8 @@ internal static class SensorCatalog
 			return true;
 		}
 
-		if (title is "CPU Temp" or "GPU Temp" or "SSD Temp" or "Temps" or "CPU" or "GPU" or "SSD" or "Hottest SSD")
+		if (title is "CPU Temp" or "GPU Temp" or "SSD Temp" or "RAM Temp" or "Temps"
+			or "CPU" or "GPU" or "SSD" or "RAM" or "Hottest SSD" or "Hottest RAM" or "Both RAM slots")
 		{
 			return true;
 		}
@@ -54,10 +65,10 @@ internal static class SensorCatalog
 			}
 		}
 
-		foreach (var drive in TempSnapshot.Sample.Ssds)
+		foreach (var item in TempSnapshot.Sample.Ssds.Concat(TempSnapshot.Sample.Rams))
 		{
-			if (string.Equals(drive.Label, title, StringComparison.OrdinalIgnoreCase)
-				|| string.Equals(drive.ChoiceLabel, title, StringComparison.OrdinalIgnoreCase))
+			if (string.Equals(item.Label, title, StringComparison.OrdinalIgnoreCase)
+				|| string.Equals(item.ChoiceLabel, title, StringComparison.OrdinalIgnoreCase))
 			{
 				return true;
 			}

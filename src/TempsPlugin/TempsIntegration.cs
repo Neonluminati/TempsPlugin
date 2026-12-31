@@ -26,8 +26,16 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 		    "sensor": { "type": "string" },
 		    "showCpu": { "type": "boolean" },
 		    "showGpu": { "type": "boolean" },
+		    "showRam": { "type": "boolean" },
+		    "showEachRam": { "type": "boolean" },
+		    "stackRam": { "type": "boolean" },
 		    "showSsd": { "type": "boolean" },
 		    "showEachSsd": { "type": "boolean" },
+		    "unit": { "type": "string" },
+		    "titleSize": { "type": "number" },
+		    "titleColor": { "type": "string" },
+		    "valueSize": { "type": "number" },
+		    "valueColor": { "type": "string" },
 		    "minValue": { "type": "number" },
 		    "maxValue": { "type": "number" },
 		    "accentColor": { "type": "string" },
@@ -50,8 +58,16 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 		  "sensor": "cpu",
 		  "showCpu": true,
 		  "showGpu": true,
+		  "showRam": true,
+		  "showEachRam": true,
+		  "stackRam": false,
 		  "showSsd": true,
 		  "showEachSsd": true,
+		  "unit": "celsius",
+		  "titleSize": 12,
+		  "titleColor": "#d4d4d8",
+		  "valueSize": 28,
+		  "valueColor": "#8b5cf6",
 		  "minValue": 30,
 		  "maxValue": 95,
 		  "accentColor": "#8b5cf6",
@@ -68,6 +84,7 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 	private readonly UiState<IReadOnlyList<double>> _cpuHistory = new([]);
 	private readonly UiState<IReadOnlyList<double>> _gpuHistory = new([]);
 	private readonly UiState<IReadOnlyList<double>> _ssdHistory = new([]);
+	private readonly UiState<IReadOnlyList<double>> _ramHistory = new([]);
 	private readonly ConcurrentDictionary<string, UiState<IReadOnlyList<double>>> _driveHistory = new(StringComparer.OrdinalIgnoreCase);
 	private Task _loop = Task.CompletedTask;
 	private string? _widgetTypeId;
@@ -86,7 +103,9 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 		VariableDefinition.Eager("temps_gpu", VariableType.Numeric, decimalPlaces: 0, refreshInterval: TimeSpan.FromSeconds(1))
 			with { Id = "gpu", DisplayName = "GPU temperature", Unit = "°C" },
 		VariableDefinition.Eager("temps_ssd", VariableType.Numeric, decimalPlaces: 0, refreshInterval: TimeSpan.FromSeconds(1))
-			with { Id = "ssd", DisplayName = "Hottest SSD temperature", Unit = "°C" }
+			with { Id = "ssd", DisplayName = "Hottest SSD temperature", Unit = "°C" },
+		VariableDefinition.Eager("temps_ram", VariableType.Numeric, decimalPlaces: 0, refreshInterval: TimeSpan.FromSeconds(1))
+			with { Id = "ram", DisplayName = "Hottest RAM temperature", Unit = "°C" }
 	];
 
 	public Task InitializeAsync(IIntegrationContext context)
@@ -94,11 +113,13 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 		Refresh();
 		_loop = Task.Run(() => RefreshLoopAsync(_stop.Token));
 		_logger.Information(
-			"Reading CPU {Cpu}, GPU {Gpu}, SSD {Ssd} from {DriveCount} drive(s)",
+			"Reading CPU {Cpu}, GPU {Gpu}, RAM {Ram}, SSD {Ssd} from {DriveCount} drive(s) and {RamCount} RAM module(s)",
 			_reading.Value.Cpu,
 			_reading.Value.Gpu,
+			_reading.Value.Ram,
 			_reading.Value.Ssd,
-			_reading.Value.Ssds.Count);
+			_reading.Value.Ssds.Count,
+			_reading.Value.Rams.Count);
 		return Task.CompletedTask;
 	}
 
@@ -120,7 +141,7 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 			new WidgetTypeDescriptor(
 				"bar",
 				"Computer Temps",
-				"CPU, GPU, and each SSD temperature. Stretch it across a row for the full bar.",
+				"CPU, GPU, RAM, and each SSD temperature. Stretch it across a row for the full bar.",
 				DefaultData: DefaultData,
 				DataSchema: Schema,
 				HasConfiguration: true)
@@ -190,6 +211,7 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 			"cpu" => Number(reading.Cpu),
 			"gpu" => Number(reading.Gpu),
 			"ssd" => Number(reading.Ssd),
+			"ram" => Number(reading.Ram),
 			_ => VariableReading.Unavailable
 		});
 	}
@@ -205,21 +227,23 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 	{
 		Key = "temps",
 		Fill = true,
-		Default = new UiStack
-		{
-			Key = "compact",
-			Background = settings.BackgroundColor,
-			Children =
-			[
-				Graph(
-					"compact-graph",
-					sample,
-					settings,
-					() => settings.DisplayTitle(Current(sample)),
-					() => settings.ValueOf(Current(sample)),
-					() => History(sample, settings.Sensor))
-			]
-		},
+		Default = settings.ShowStackedRam
+			? RamStack(sample, settings)
+			: new UiStack
+			{
+				Key = "compact",
+				Background = settings.BackgroundColor,
+				Children =
+				[
+					Graph(
+						"compact-graph",
+						sample,
+						settings,
+						() => settings.DisplayTitle(Current(sample)),
+						() => settings.ValueOf(Current(sample)),
+						() => History(sample, settings.Sensor))
+				]
+			},
 		Variants =
 		[
 			new UiResponsiveVariant
@@ -229,6 +253,46 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 			}
 		]
 	};
+
+	private UiStack RamStack(bool sample, WidgetSettings settings)
+	{
+		var modules = Current(sample).Rams;
+		if (modules.Count == 0)
+		{
+			return new UiStack
+			{
+				Key = "ram-stack",
+				Fill = true,
+				Background = settings.BackgroundColor,
+				Children =
+				[
+					Graph("ram", sample, settings, () => "RAM Temp", () => Current(sample).Ram, () => History(sample, "ram"), 0.72)
+				]
+			};
+		}
+
+		return new UiStack
+		{
+			Key = "ram-stack",
+			Fill = true,
+			Gap = UiSize.FromBasis(0.02, 0.04),
+			Background = settings.BackgroundColor,
+			Children = modules
+				.Select(module =>
+				{
+					var id = module.Id;
+					return (UiElement)Graph(
+						id,
+						sample,
+						settings,
+						() => Current(sample).Module(id)?.Label ?? id,
+						() => Current(sample).Module(id)?.Celsius,
+						() => History(sample, id),
+						0.62);
+				})
+				.ToArray()
+		};
+	}
 
 	private UiStack Wide(bool sample, WidgetSettings settings) => new()
 	{
@@ -250,6 +314,25 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 		if (settings.ShowGpu)
 		{
 			children.Add(Graph("gpu", sample, settings, () => "GPU Temp", () => Current(sample).Gpu, () => History(sample, "gpu")));
+		}
+
+		if (settings.ShowRam && settings.ShowEachRam)
+		{
+			foreach (var module in Current(sample).Rams)
+			{
+				var id = module.Id;
+				children.Add(Graph(
+					id,
+					sample,
+					settings,
+					() => Current(sample).Module(id)?.Label ?? id,
+					() => Current(sample).Module(id)?.Celsius,
+					() => History(sample, id)));
+			}
+		}
+		else if (settings.ShowRam)
+		{
+			children.Add(Graph("ram", sample, settings, () => "RAM Temp", () => Current(sample).Ram, () => History(sample, "ram")));
 		}
 
 		if (settings.ShowSsd && settings.ShowEachSsd)
@@ -282,7 +365,8 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 		WidgetSettings settings,
 		Func<string> title,
 		Func<double?> value,
-		Func<IReadOnlyList<double>> history) => new()
+		Func<IReadOnlyList<double>> history,
+		double scale = 1) => new()
 	{
 		Key = key,
 		Fill = true,
@@ -302,41 +386,56 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 				Key = $"{key}-labels",
 				Fill = true,
 				Padding = 0.08,
-				Justify = UiComponentJustify.Start,
+				Justify = UiComponentJustify.Center,
+				Align = UiComponentAlignments.Stretch,
 				Gap = UiSize.FromBasis(0.02, 0.06),
 				Background = settings.BackgroundColor,
 				Children =
 				[
-					new UiTextRun
-					{
-						Key = $"{key}-title",
-						Text = UiText.From(title),
-						Size = UiSize.FromBasis(0.1, 0.18),
-						Role = UiComponentTextRoles.Secondary,
-						MaxLines = 1
-					},
+					NameRun($"{key}-title", UiText.From(title), settings, scale: scale),
 					new UiTextRun
 					{
 						Key = $"{key}-value",
-						Text = UiText.From(() => Format(value())),
-						Size = UiSize.FromBasis(0.22, 0.36),
+						Text = UiText.From(() => settings.Format(value())),
+						Size = UiSize.FromBasis(settings.ValueSize / 100d * scale, Math.Max(settings.ValueSize / 100d * scale, 0.36)),
 						Weight = UiComponentTextWeights.Bold,
 						Color = UiValue.From(() => settings.ColorFor(value())),
-						Digits = 3,
+						Align = UiComponentAlignments.Center,
+						Digits = 4,
 						MaxLines = 1
 					},
-					new UiTextRun
-					{
-						Key = $"{key}-subtitle",
-						Text = settings.ShowSubtitle ? settings.Subtitle : "",
-						Size = UiSize.FromBasis(0.08, 0.14),
-						Role = UiComponentTextRoles.Secondary,
-						MaxLines = 1
-					}
+					NameRun($"{key}-subtitle", settings.ShowSubtitle ? settings.Subtitle : "", settings, 0.08, scale)
 				]
 			}
 		]
 	};
+
+	private static UiTextRun NameRun(string key, UiText text, WidgetSettings settings, double? size = null, double scale = 1)
+	{
+		var basis = (size ?? settings.TitleSize) / 100d * scale;
+		if (string.IsNullOrWhiteSpace(settings.NameColor))
+		{
+			return new UiTextRun
+			{
+				Key = key,
+				Text = text,
+				Size = UiSize.FromBasis(basis, Math.Max(basis, 0.18)),
+				Role = UiComponentTextRoles.Secondary,
+				Align = UiComponentAlignments.Center,
+				MaxLines = 1
+			};
+		}
+
+		return new UiTextRun
+		{
+			Key = key,
+			Text = text,
+			Size = UiSize.FromBasis(basis, Math.Max(basis, 0.18)),
+			Color = settings.NameColor,
+			Align = UiComponentAlignments.Center,
+			MaxLines = 1
+		};
+	}
 
 	private TempSnapshot Current(bool sample) => sample ? TempSnapshot.Sample : _reading.Value;
 
@@ -347,6 +446,8 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 			return sensor switch
 			{
 				"gpu" => [42, 43, 45, 44, 46, 48, 47, 49, 48],
+				"ram" or "ramboth" or "ram1" => [40, 41, 42, 43, 44, 43, 44, 45, 44],
+				"ram2" => [38, 39, 40, 41, 42, 41, 42, 42, 42],
 				"ssd" or "nvme0" => [36, 37, 38, 38, 39, 40, 41, 40, 41],
 				"nvme1" => [34, 35, 36, 35, 37, 38, 37, 38, 38],
 				"sda" => [33, 34, 34, 35, 36, 36, 35, 36, 36],
@@ -360,12 +461,11 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 		{
 			"gpu" => _gpuHistory.Value,
 			"ssd" => _ssdHistory.Value,
+			"ram" => _ramHistory.Value,
 			"cpu" => _cpuHistory.Value,
 			_ => _driveHistory.TryGetValue(sensor, out var history) ? history.Value : []
 		};
 	}
-
-	private static string Format(double? value) => value is double reading ? $"{Math.Round(reading):0}°" : "—";
 
 	private static VariableReading Number(double? value)
 		=> value is double reading ? VariableReading.Of(Math.Round(reading)) : VariableReading.Unavailable;
@@ -388,7 +488,8 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 			Push(_cpuHistory, reading.Cpu);
 			Push(_gpuHistory, reading.Gpu);
 			Push(_ssdHistory, reading.Ssd);
-			foreach (var drive in reading.Ssds)
+			Push(_ramHistory, reading.Ram);
+			foreach (var drive in reading.Ssds.Concat(reading.Rams))
 			{
 				var history = _driveHistory.GetOrAdd(drive.Id, _ => new UiState<IReadOnlyList<double>>([]));
 				Push(history, drive.Celsius);

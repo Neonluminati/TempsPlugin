@@ -11,7 +11,7 @@ internal static class WidgetConfigView
 	public static UiElement Build(JsonElement data)
 	{
 		var snapshot = SensorReader.Read();
-		if (snapshot.Ssds.Count == 0)
+		if (snapshot.Ssds.Count == 0 && snapshot.Rams.Count == 0)
 		{
 			snapshot = TempSnapshot.Sample;
 		}
@@ -26,8 +26,16 @@ internal static class WidgetConfigView
 		var sensor = new UiState<string>(settings.Sensor);
 		var showCpu = new UiState<bool>(settings.ShowCpu);
 		var showGpu = new UiState<bool>(settings.ShowGpu);
+		var showRam = new UiState<bool>(settings.ShowRam);
+		var showEachRam = new UiState<bool>(settings.ShowEachRam);
+		var stackRam = new UiState<bool>(settings.ShowStackedRam);
 		var showSsd = new UiState<bool>(settings.ShowSsd);
 		var showEachSsd = new UiState<bool>(settings.ShowEachSsd);
+		var unit = new UiState<string>(settings.Fahrenheit ? "fahrenheit" : "celsius");
+		var titleSize = new UiState<double>(settings.TitleSize);
+		var titleColor = new UiState<string>(string.IsNullOrWhiteSpace(settings.TitleColor) ? "#d4d4d8" : settings.TitleColor);
+		var valueSize = new UiState<double>(settings.ValueSize);
+		var valueColor = new UiState<string>(string.IsNullOrWhiteSpace(settings.ValueColor) ? settings.AccentColor : settings.ValueColor);
 		var minValue = new UiState<double>(settings.MinValue);
 		var maxValue = new UiState<double>(settings.MaxValue);
 		var thresholdsEnabled = new UiState<bool>(settings.ThresholdsEnabled);
@@ -47,7 +55,7 @@ internal static class WidgetConfigView
 					{
 						Key = "sensor",
 						Label = "Device",
-						Description = "Pick the CPU, GPU, or a specific drive. A single cell graphs this device.",
+						Description = "Pick the CPU, GPU, RAM, both RAM slots, or a specific drive. A single cell graphs this device.",
 						Binding = Bind.Custom(
 							() => sensor.Value,
 							value =>
@@ -62,6 +70,17 @@ internal static class WidgetConfigView
 							}),
 						Options = options
 					},
+					new UiChoiceInput
+					{
+						Key = "unit",
+						Label = "Unit",
+						Binding = Bind.To(unit),
+						Options = new UiOption[]
+						{
+							UiOption.Of("celsius", "Celsius"),
+							UiOption.Of("fahrenheit", "Fahrenheit")
+						}
+					},
 					new UiStringInput
 					{
 						Key = "title",
@@ -70,10 +89,41 @@ internal static class WidgetConfigView
 						Placeholder = "Device name",
 						Binding = Bind.To(title)
 					},
+					new UiNumberInput
+					{
+						Key = "titleSize",
+						Label = "Name size",
+						Min = 6,
+						Max = 28,
+						Step = 1,
+						ShowSlider = true,
+						Binding = Bind.To(titleSize)
+					},
+					new UiColorInput { Key = "titleColor", Label = "Name colour", Binding = Bind.To(titleColor) },
+					new UiNumberInput
+					{
+						Key = "valueSize",
+						Label = "Number size",
+						Min = 12,
+						Max = 56,
+						Step = 1,
+						ShowSlider = true,
+						Binding = Bind.To(valueSize)
+					},
+					new UiColorInput { Key = "valueColor", Label = "Number colour", Binding = Bind.To(valueColor) },
 					new UiStringInput { Key = "subtitle", Label = "Subtitle", Binding = Bind.To(subtitle) },
 					new UiBooleanInput { Key = "showSubtitle", Label = "Show subtitle", Binding = Bind.To(showSubtitle) },
 					new UiBooleanInput { Key = "showCpu", Label = "Show CPU on wide tiles", Binding = Bind.To(showCpu) },
 					new UiBooleanInput { Key = "showGpu", Label = "Show GPU on wide tiles", Binding = Bind.To(showGpu) },
+					new UiBooleanInput { Key = "showRam", Label = "Show RAM on wide tiles", Binding = Bind.To(showRam) },
+					new UiBooleanInput { Key = "showEachRam", Label = "Show each RAM module", Binding = Bind.To(showEachRam) },
+					new UiBooleanInput
+					{
+						Key = "stackRam",
+						Label = "Both RAM slots on one tile",
+						Description = "Show RAM 1 on top and RAM 2 on the bottom of a single cell.",
+						Binding = Bind.To(stackRam)
+					},
 					new UiBooleanInput { Key = "showSsd", Label = "Show SSD on wide tiles", Binding = Bind.To(showSsd) },
 					new UiBooleanInput { Key = "showEachSsd", Label = "Show each SSD", Binding = Bind.To(showEachSsd) },
 					new UiNumberInput { Key = "minValue", Label = "Minimum", Min = 0, Max = 120, Binding = Bind.To(minValue) },

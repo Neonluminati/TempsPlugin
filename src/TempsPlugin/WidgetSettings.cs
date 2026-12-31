@@ -11,14 +11,27 @@ internal sealed class WidgetSettings
 	public string Sensor { get; init; } = "cpu";
 	public bool ShowCpu { get; init; } = true;
 	public bool ShowGpu { get; init; } = true;
+	public bool ShowRam { get; init; } = true;
+	public bool ShowEachRam { get; init; } = true;
+	public bool StackRam { get; init; }
 	public bool ShowSsd { get; init; } = true;
 	public bool ShowEachSsd { get; init; } = true;
+	public string Unit { get; init; } = "celsius";
+	public double TitleSize { get; init; } = 12;
+	public string TitleColor { get; init; } = "";
+	public double ValueSize { get; init; } = 28;
+	public string ValueColor { get; init; } = "";
 	public double MinValue { get; init; } = 30;
 	public double MaxValue { get; init; } = 95;
 	public string AccentColor { get; init; } = "#8b5cf6";
 	public string BackgroundColor { get; init; } = "transparent";
 	public bool ThresholdsEnabled { get; init; }
 	public UiThresholds? Thresholds { get; init; }
+
+	public bool Fahrenheit => string.Equals(Unit, "fahrenheit", StringComparison.OrdinalIgnoreCase);
+
+	public bool ShowStackedRam
+		=> StackRam || string.Equals(Sensor, "ramboth", StringComparison.OrdinalIgnoreCase);
 
 	public static WidgetSettings Default { get; } = new();
 
@@ -43,8 +56,16 @@ internal sealed class WidgetSettings
 			Sensor = ReadString(data, "sensor") ?? Default.Sensor,
 			ShowCpu = ReadBool(data, "showCpu", true),
 			ShowGpu = ReadBool(data, "showGpu", true),
+			ShowRam = ReadBool(data, "showRam", true),
+			ShowEachRam = ReadBool(data, "showEachRam", true),
+			StackRam = ReadBool(data, "stackRam", false),
 			ShowSsd = ReadBool(data, "showSsd", true),
 			ShowEachSsd = ReadBool(data, "showEachSsd", true),
+			Unit = ReadString(data, "unit") ?? Default.Unit,
+			TitleSize = ReadNumber(data, "titleSize", 12),
+			TitleColor = ReadString(data, "titleColor") ?? "",
+			ValueSize = ReadNumber(data, "valueSize", 28),
+			ValueColor = ReadString(data, "valueColor") ?? "",
 			MinValue = ReadNumber(data, "minValue", 30),
 			MaxValue = ReadNumber(data, "maxValue", 95),
 			AccentColor = ReadString(data, "accentColor") ?? Default.AccentColor,
@@ -54,29 +75,38 @@ internal sealed class WidgetSettings
 		};
 	}
 
-	public string ColorFor(double? value)
+	public string ColorFor(double? celsius)
 	{
-		if (!ThresholdsEnabled || value is not double reading || Thresholds is null)
+		if (ThresholdsEnabled && celsius is double reading && Thresholds is not null)
 		{
-			return AccentColor;
-		}
-
-		string? color = null;
-		foreach (var band in Thresholds.Bands)
-		{
-			if (band.From is null || reading >= band.From)
+			string? color = null;
+			foreach (var band in Thresholds.Bands)
 			{
-				color = band.Color;
+				if (band.From is null || reading >= band.From)
+				{
+					color = band.Color;
+				}
+			}
+
+			if (!string.IsNullOrWhiteSpace(color))
+			{
+				return color;
 			}
 		}
 
-		return string.IsNullOrWhiteSpace(color) ? AccentColor : color;
+		return string.IsNullOrWhiteSpace(ValueColor) ? AccentColor : ValueColor;
 	}
+
+	public string NameColor
+		=> string.IsNullOrWhiteSpace(TitleColor) ? "" : TitleColor;
 
 	public double? ValueOf(TempSnapshot reading) => reading.ValueOf(Sensor) ?? (Sensor is "cpu" ? reading.Hottest : null);
 
 	public string DisplayTitle(TempSnapshot reading)
 		=> SensorCatalog.IsAutoTitle(Title, reading) ? SensorCatalog.TitleFor(Sensor, reading) : Title;
+
+	public double? Display(double? celsius)
+		=> celsius is double reading ? (Fahrenheit ? reading * 9d / 5d + 32d : reading) : null;
 
 	public IReadOnlyList<double> Normalize(IReadOnlyList<double> values)
 	{
@@ -89,15 +119,21 @@ internal sealed class WidgetSettings
 		return points;
 	}
 
-	public double Fraction(double? value)
+	public double Fraction(double? celsius)
 	{
-		if (value is not double reading)
+		if (celsius is not double reading)
 		{
 			return 0;
 		}
 
 		var span = Math.Max(1, MaxValue - MinValue);
 		return Math.Clamp((reading - MinValue) / span, 0.04, 1);
+	}
+
+	public string Format(double? celsius)
+	{
+		var value = Display(celsius);
+		return value is double reading ? $"{Math.Round(reading):0}°" : "—";
 	}
 
 	private static string? ReadString(JsonElement data, string key)
