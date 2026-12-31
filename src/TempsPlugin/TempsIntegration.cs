@@ -22,6 +22,7 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 		    "title": { "type": "string" },
 		    "subtitle": { "type": "string" },
 		    "showSubtitle": { "type": "boolean" },
+		    "sensor": { "type": "string" },
 		    "showCpu": { "type": "boolean" },
 		    "showGpu": { "type": "boolean" },
 		    "showSsd": { "type": "boolean" },
@@ -42,9 +43,10 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 
 	private const string DefaultData = """
 		{
-		  "title": "Temps",
+		  "title": "CPU Temp",
 		  "subtitle": "",
 		  "showSubtitle": true,
+		  "sensor": "cpu",
 		  "showCpu": true,
 		  "showGpu": true,
 		  "showSsd": true,
@@ -62,6 +64,9 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 	private readonly ILogger _logger;
 	private readonly CancellationTokenSource _stop = new();
 	private readonly UiState<TempSnapshot> _reading = new(TempSnapshot.Empty);
+	private readonly UiState<IReadOnlyList<double>> _cpuHistory = new([]);
+	private readonly UiState<IReadOnlyList<double>> _gpuHistory = new([]);
+	private readonly UiState<IReadOnlyList<double>> _ssdHistory = new([]);
 	private Task _loop = Task.CompletedTask;
 	private string? _widgetTypeId;
 
@@ -198,289 +203,140 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 	{
 		Key = "temps",
 		Fill = true,
-		Default = Compact(sample, settings),
+		Default = new UiStack
+		{
+			Key = "compact",
+			Background = settings.BackgroundColor,
+			Children =
+			[
+				Graph("compact-graph", sample, settings, settings.Title, () => settings.ValueOf(Current(sample)), () => History(sample, settings.Sensor))
+			]
+		},
 		Variants =
 		[
 			new UiResponsiveVariant
 			{
-				MinWidth = 3.5,
-				Content = WideAll(sample, settings)
-			},
-			new UiResponsiveVariant
-			{
 				MinWidth = 1.5,
-				Content = WideSummary(sample, settings)
-			},
-			new UiResponsiveVariant
-			{
-				MinHeight = 1.5,
-				MaxWidth = 1.5,
-				Content = Tall(sample, settings)
+				Content = Wide(sample, settings)
 			}
 		]
 	};
 
-	private UiStack Compact(bool sample, WidgetSettings settings) => new()
-	{
-		Key = "compact",
-		Padding = 0.08,
-		Justify = UiComponentJustify.SpaceBetween,
-		Background = settings.BackgroundColor,
-		Children =
-		[
-			new UiTextRun
-			{
-				Key = "compact-label",
-				Text = UiText.From(() => string.IsNullOrWhiteSpace(settings.Title) ? HottestLabel(Current(sample), settings) : settings.Title),
-				Size = UiSize.FromBasis(0.12, 0.22),
-				Role = UiComponentTextRoles.Secondary,
-				MaxLines = 1
-			},
-			new UiTextRun
-			{
-				Key = "compact-temp",
-				Text = UiText.From(() => Format(PrimaryValue(Current(sample), settings))),
-				Size = UiSize.FromBasis(0.28, 0.42),
-				Weight = UiComponentTextWeights.Bold,
-				Color = UiValue.From(() => settings.ColorFor(PrimaryValue(Current(sample), settings)))
-			},
-			Subtitle(settings),
-			Bar("compact-bar", () => PrimaryValue(Current(sample), settings), settings)
-		]
-	};
-
-	private UiStack WideSummary(bool sample, WidgetSettings settings) => new()
+	private UiStack Wide(bool sample, WidgetSettings settings) => new()
 	{
 		Key = "wide",
-		Padding = UiSize.FromBasis(0.04, 0.1),
 		Direction = UiComponentDirections.Horizontal,
-		Align = "center",
-		Gap = UiSize.FromBasis(0.03, 0.08),
-		Background = settings.BackgroundColor,
-		Children = VisibleMeters(sample, settings, eachSsd: false)
-	};
-
-	private UiStack WideAll(bool sample, WidgetSettings settings) => new()
-	{
-		Key = "wide-all",
-		Padding = UiSize.FromBasis(0.04, 0.1),
-		Direction = UiComponentDirections.Horizontal,
-		Align = "center",
 		Gap = UiSize.FromBasis(0.02, 0.06),
 		Background = settings.BackgroundColor,
-		Children = VisibleMeters(sample, settings, settings.ShowEachSsd)
+		Children = WideGraphs(sample, settings)
 	};
 
-	private UiStack Tall(bool sample, WidgetSettings settings) => new()
-	{
-		Key = "tall",
-		Padding = 0.08,
-		Justify = UiComponentJustify.SpaceBetween,
-		Gap = UiSize.FromBasis(0.02, 0.06),
-		Background = settings.BackgroundColor,
-		Children = VisibleRows(sample, settings)
-	};
-
-	private UiElement[] VisibleMeters(bool sample, WidgetSettings settings, bool eachSsd)
+	private UiElement[] WideGraphs(bool sample, WidgetSettings settings)
 	{
 		var children = new List<UiElement>();
 		if (settings.ShowCpu)
 		{
-			children.Add(Meter("cpu", "CPU", () => Current(sample).Cpu, settings));
+			children.Add(Graph("cpu", sample, settings, "CPU Temp", () => Current(sample).Cpu, () => History(sample, "cpu")));
 		}
 
 		if (settings.ShowGpu)
 		{
-			children.Add(Meter("gpu", "GPU", () => Current(sample).Gpu, settings));
+			children.Add(Graph("gpu", sample, settings, "GPU Temp", () => Current(sample).Gpu, () => History(sample, "gpu")));
 		}
 
-		if (settings.ShowSsd && eachSsd)
+		if (settings.ShowSsd)
 		{
-			children.Add(new UiRepeat<DriveTemp>
-			{
-				Key = "ssds",
-				Items = UiValue.From(() => Current(sample).Ssds),
-				KeySelector = drive => drive.Id,
-				Template = (drive, key) => Meter(key, drive.Label, () => DriveValue(sample, drive.Id), settings)
-			});
-		}
-		else if (settings.ShowSsd)
-		{
-			children.Add(Meter("ssd", "SSD", () => Current(sample).Ssd, settings));
+			children.Add(Graph("ssd", sample, settings, "SSD Temp", () => Current(sample).Ssd, () => History(sample, "ssd")));
 		}
 
 		return children.Count == 0
-			? [Meter("temp", settings.Title, () => Current(sample).Hottest, settings)]
+			? [Graph("temp", sample, settings, settings.Title, () => Current(sample).Hottest, () => History(sample, "cpu"))]
 			: [.. children];
 	}
 
-	private UiElement[] VisibleRows(bool sample, WidgetSettings settings)
-	{
-		var children = new List<UiElement>();
-		if (!string.IsNullOrWhiteSpace(settings.Title))
-		{
-			children.Add(new UiTextRun
-			{
-				Key = "tall-title",
-				Text = settings.Title,
-				Size = UiSize.FromBasis(0.1, 0.18),
-				Weight = UiComponentTextWeights.Bold,
-				MaxLines = 1
-			});
-		}
-
-		if (settings.ShowCpu)
-		{
-			children.Add(Row("cpu", "CPU", () => Current(sample).Cpu, settings));
-		}
-
-		if (settings.ShowGpu)
-		{
-			children.Add(Row("gpu", "GPU", () => Current(sample).Gpu, settings));
-		}
-
-		if (settings.ShowSsd && settings.ShowEachSsd)
-		{
-			children.Add(new UiRepeat<DriveTemp>
-			{
-				Key = "ssds",
-				Items = UiValue.From(() => Current(sample).Ssds),
-				KeySelector = drive => drive.Id,
-				Template = (drive, key) => Row(key, drive.Label, () => DriveValue(sample, drive.Id), settings)
-			});
-		}
-		else if (settings.ShowSsd)
-		{
-			children.Add(Row("ssd", "SSD", () => Current(sample).Ssd, settings));
-		}
-
-		if (settings.ShowSubtitle && !string.IsNullOrWhiteSpace(settings.Subtitle))
-		{
-			children.Add(Subtitle(settings));
-		}
-
-		return [.. children];
-	}
-
-	private UiStack Meter(string key, string label, Func<double?> value, WidgetSettings settings) => new()
+	private UiLayer Graph(
+		string key,
+		bool sample,
+		WidgetSettings settings,
+		string title,
+		Func<double?> value,
+		Func<IReadOnlyList<double>> history) => new()
 	{
 		Key = key,
 		Fill = true,
-		Justify = UiComponentJustify.SpaceBetween,
-		Gap = UiSize.FromBasis(0.02, 0.08),
 		Children =
 		[
-			new UiTextRun
+			new UiChart
 			{
-				Key = $"{key}-label",
-				Text = label,
-				Size = UiSize.FromBasis(0.08, 0.24),
-				Role = UiComponentTextRoles.Secondary,
-				MaxLines = 1
-			},
-			new UiTextRun
-			{
-				Key = $"{key}-temp",
-				Text = UiText.From(() => Format(value())),
-				Size = UiSize.FromBasis(0.16, 0.38),
-				Weight = UiComponentTextWeights.Bold,
+				Key = $"{key}-chart",
+				Fill = true,
+				Points = UiValue.From(() => settings.Normalize(history())),
 				Color = UiValue.From(() => settings.ColorFor(value())),
-				MaxLines = 1
+				PlotTop = 0.66,
+				Thickness = UiSize.Capped(2d / 120d, 2)
 			},
-			Bar($"{key}-bar", value, settings)
-		]
-	};
-
-	private UiStack Row(string key, string label, Func<double?> value, WidgetSettings settings) => new()
-	{
-		Key = $"{key}-row",
-		Fill = true,
-		Direction = UiComponentDirections.Horizontal,
-		Align = "center",
-		Gap = UiSize.FromBasis(0.03, 0.08),
-		Children =
-		[
-			new UiTextRun
+			new UiStack
 			{
-				Key = $"{key}-label",
-				Text = label,
-				Size = UiSize.FromBasis(0.1, 0.5),
-				Weight = UiComponentTextWeights.Bold,
-				MainSize = 0.28,
-				MaxLines = 1
-			},
-			Bar($"{key}-bar", value, settings),
-			new UiTextRun
-			{
-				Key = $"{key}-temp",
-				Text = UiText.From(() => Format(value())),
-				Size = UiSize.FromBasis(0.1, 0.5),
-				Weight = UiComponentTextWeights.Bold,
-				Color = UiValue.From(() => settings.ColorFor(value())),
-				Align = "end",
-				MainSize = 0.22
+				Key = $"{key}-labels",
+				Fill = true,
+				Padding = 0.08,
+				Justify = UiComponentJustify.Start,
+				Gap = UiSize.FromBasis(0.02, 0.06),
+				Background = settings.BackgroundColor,
+				Children =
+				[
+					new UiTextRun
+					{
+						Key = $"{key}-title",
+						Text = string.IsNullOrWhiteSpace(title) ? settings.Title : title,
+						Size = UiSize.FromBasis(0.1, 0.18),
+						Role = UiComponentTextRoles.Secondary,
+						MaxLines = 1
+					},
+					new UiTextRun
+					{
+						Key = $"{key}-value",
+						Text = UiText.From(() => Format(value())),
+						Size = UiSize.FromBasis(0.22, 0.36),
+						Weight = UiComponentTextWeights.Bold,
+						Color = UiValue.From(() => settings.ColorFor(value())),
+						Digits = 3,
+						MaxLines = 1
+					},
+					new UiTextRun
+					{
+						Key = $"{key}-subtitle",
+						Text = settings.ShowSubtitle ? settings.Subtitle : "",
+						Size = UiSize.FromBasis(0.08, 0.14),
+						Role = UiComponentTextRoles.Secondary,
+						MaxLines = 1
+					}
+				]
 			}
 		]
-	};
-
-	private static UiTextRun Subtitle(WidgetSettings settings) => new()
-	{
-		Key = "subtitle",
-		Text = settings.ShowSubtitle ? settings.Subtitle : "",
-		Size = UiSize.FromBasis(0.08, 0.16),
-		Role = UiComponentTextRoles.Secondary,
-		MaxLines = 1
-	};
-
-	private static UiRangeBar Bar(string key, Func<double?> value, WidgetSettings settings) => new()
-	{
-		Key = key,
-		Fill = true,
-		Start = 0,
-		End = UiValue.From(() => settings.Fraction(value())),
-		StartColor = settings.AccentColor,
-		EndColor = UiValue.From(() => settings.ColorFor(value())),
-		Thickness = UiSize.FromBasis(0.045, 0.28)
 	};
 
 	private TempSnapshot Current(bool sample) => sample ? TempSnapshot.Sample : _reading.Value;
 
-	private double? DriveValue(bool sample, string id)
-		=> Current(sample).Ssds.FirstOrDefault(drive => drive.Id == id)?.Celsius;
-
-	private static double? PrimaryValue(TempSnapshot reading, WidgetSettings settings)
+	private IReadOnlyList<double> History(bool sample, string sensor)
 	{
-		if (settings.ShowCpu && reading.Cpu is not null)
+		if (sample)
 		{
-			return reading.Cpu;
+			return sensor switch
+			{
+				"gpu" => [42, 43, 45, 44, 46, 48, 47, 49, 48],
+				"ssd" => [36, 37, 38, 38, 39, 40, 41, 40, 41],
+				_ => [52, 54, 55, 57, 56, 58, 60, 59, 62]
+			};
 		}
 
-		if (settings.ShowGpu && reading.Gpu is not null)
+		_ = _reading.Value;
+		return sensor switch
 		{
-			return reading.Gpu;
-		}
-
-		if (settings.ShowSsd && reading.Ssd is not null)
-		{
-			return reading.Ssd;
-		}
-
-		return reading.Hottest;
-	}
-
-	private static string HottestLabel(TempSnapshot reading, WidgetSettings settings)
-	{
-		if (settings.ShowCpu && reading.Cpu is not null)
-		{
-			return "CPU";
-		}
-
-		if (settings.ShowGpu && reading.Gpu is not null)
-		{
-			return "GPU";
-		}
-
-		return settings.ShowSsd && reading.Ssd is not null ? "SSD" : "TEMP";
+			"gpu" => _gpuHistory.Value,
+			"ssd" => _ssdHistory.Value,
+			_ => _cpuHistory.Value
+		};
 	}
 
 	private static string Format(double? value) => value is double reading ? $"{Math.Round(reading):0}°" : "—";
@@ -501,11 +357,25 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 	{
 		try
 		{
-			_reading.Value = SensorReader.Read();
+			var reading = SensorReader.Read();
+			_reading.Value = reading;
+			Push(_cpuHistory, reading.Cpu);
+			Push(_gpuHistory, reading.Gpu);
+			Push(_ssdHistory, reading.Ssd);
 		}
 		catch (Exception exception)
 		{
 			_logger.Warning(exception, "Could not read hardware temperatures");
 		}
+	}
+
+	private static void Push(UiState<IReadOnlyList<double>> history, double? value)
+	{
+		if (value is not double reading)
+		{
+			return;
+		}
+
+		history.Value = [.. history.Value.TakeLast(59), reading];
 	}
 }

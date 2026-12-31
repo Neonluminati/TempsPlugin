@@ -8,8 +8,8 @@ The same package runs on Linux x64 and Linux arm64.
 
 ## What it shows
 
-- A deck widget with CPU, GPU, and SSD temperatures, each with a fill bar.
-- Stretch the widget across a row to get the full bar. A wide tile lists every SSD the kernel reports. A single cell shows the hottest reading.
+- A deck widget that graphs CPU, GPU, or SSD temperature the same way the built-in History Graph widgets graph load.
+- A single cell shows one sensor. Stretch the widget across a row to graph CPU, GPU, and SSD side by side.
 - Widget settings for title, subtitle, which sensors to show, the temperature scale, accent colour, thresholds, background, and actions, in the same way as the built-in load graphs.
 - Variables `temps_cpu`, `temps_gpu`, and `temps_ssd` if you want the numbers on other buttons. `temps_ssd` is the hottest SSD.
 

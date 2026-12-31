@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.2
+
+- Fix the widget settings panel so the configuration fields appear.
+- Draw temperatures as history graphs, matching the built-in load widgets.
+
 ## 1.0.1
 
 - Draw the Computer Temps widget again.

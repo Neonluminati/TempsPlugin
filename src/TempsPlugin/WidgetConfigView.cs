@@ -1,5 +1,6 @@
 using System.Text.Json;
 using MacroDeck.Ui.Config;
+using MacroDeck.Ui.Config.Options;
 using MacroDeck.Ui.Dsl;
 using MacroDeck.Ui.Runtime;
 
@@ -13,13 +14,13 @@ internal static class WidgetConfigView
 		var title = new UiState<string>(settings.Title);
 		var subtitle = new UiState<string>(settings.Subtitle);
 		var showSubtitle = new UiState<bool>(settings.ShowSubtitle);
+		var sensor = new UiState<string>(settings.Sensor);
 		var showCpu = new UiState<bool>(settings.ShowCpu);
 		var showGpu = new UiState<bool>(settings.ShowGpu);
 		var showSsd = new UiState<bool>(settings.ShowSsd);
 		var showEachSsd = new UiState<bool>(settings.ShowEachSsd);
 		var minValue = new UiState<double>(settings.MinValue);
 		var maxValue = new UiState<double>(settings.MaxValue);
-		var accent = new UiState<string>(settings.AccentColor);
 		var thresholdsEnabled = new UiState<bool>(settings.ThresholdsEnabled);
 		var thresholds = new UiState<UiThresholds>(settings.Thresholds ?? DefaultThresholds());
 		var flows = new UiState<JsonElement>(ReadFlows(data));
@@ -32,16 +33,27 @@ internal static class WidgetConfigView
 				Key = "properties",
 				Children =
 				[
+					new UiChoiceInput
+					{
+						Key = "sensor",
+						Label = "Sensor",
+						Binding = Bind.To(sensor),
+						Options = new UiOption[]
+						{
+							UiOption.Of("cpu", "CPU"),
+							UiOption.Of("gpu", "GPU"),
+							UiOption.Of("ssd", "SSD")
+						}
+					},
 					new UiStringInput { Key = "title", Label = "Title", Binding = Bind.To(title) },
 					new UiStringInput { Key = "subtitle", Label = "Subtitle", Binding = Bind.To(subtitle) },
 					new UiBooleanInput { Key = "showSubtitle", Label = "Show subtitle", Binding = Bind.To(showSubtitle) },
-					new UiBooleanInput { Key = "showCpu", Label = "Show CPU", Binding = Bind.To(showCpu) },
-					new UiBooleanInput { Key = "showGpu", Label = "Show GPU", Binding = Bind.To(showGpu) },
-					new UiBooleanInput { Key = "showSsd", Label = "Show SSD", Binding = Bind.To(showSsd) },
+					new UiBooleanInput { Key = "showCpu", Label = "Show CPU on wide tiles", Binding = Bind.To(showCpu) },
+					new UiBooleanInput { Key = "showGpu", Label = "Show GPU on wide tiles", Binding = Bind.To(showGpu) },
+					new UiBooleanInput { Key = "showSsd", Label = "Show SSD on wide tiles", Binding = Bind.To(showSsd) },
 					new UiBooleanInput { Key = "showEachSsd", Label = "Show each SSD", Binding = Bind.To(showEachSsd) },
 					new UiNumberInput { Key = "minValue", Label = "Minimum", Min = 0, Max = 120, Binding = Bind.To(minValue) },
 					new UiNumberInput { Key = "maxValue", Label = "Maximum", Min = 1, Max = 125, Binding = Bind.To(maxValue) },
-					new UiColorInput { Key = "accentColor", Label = "Accent colour", Binding = Bind.To(accent) },
 					new UiBooleanInput { Key = "thresholdsEnabled", Label = "Colour thresholds", Binding = Bind.To(thresholdsEnabled) },
 					new UiThresholdsInput
 					{

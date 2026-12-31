@@ -5,9 +5,10 @@ namespace TempsPlugin;
 
 internal sealed class WidgetSettings
 {
-	public string Title { get; init; } = "Temps";
+	public string Title { get; init; } = "CPU Temp";
 	public string Subtitle { get; init; } = "";
 	public bool ShowSubtitle { get; init; } = true;
+	public string Sensor { get; init; } = "cpu";
 	public bool ShowCpu { get; init; } = true;
 	public bool ShowGpu { get; init; } = true;
 	public bool ShowSsd { get; init; } = true;
@@ -39,6 +40,7 @@ internal sealed class WidgetSettings
 			Title = ReadString(data, "title") ?? Default.Title,
 			Subtitle = ReadString(data, "subtitle") ?? "",
 			ShowSubtitle = ReadBool(data, "showSubtitle", true),
+			Sensor = ReadString(data, "sensor") ?? Default.Sensor,
 			ShowCpu = ReadBool(data, "showCpu", true),
 			ShowGpu = ReadBool(data, "showGpu", true),
 			ShowSsd = ReadBool(data, "showSsd", true),
@@ -69,6 +71,24 @@ internal sealed class WidgetSettings
 		}
 
 		return string.IsNullOrWhiteSpace(color) ? AccentColor : color;
+	}
+
+	public double? ValueOf(TempSnapshot reading) => Sensor switch
+	{
+		"gpu" => reading.Gpu,
+		"ssd" => reading.Ssd,
+		_ => reading.Cpu ?? reading.Hottest
+	};
+
+	public IReadOnlyList<double> Normalize(IReadOnlyList<double> values)
+	{
+		var points = new double[values.Count];
+		for (var i = 0; i < values.Count; i++)
+		{
+			points[i] = Fraction(values[i]);
+		}
+
+		return points;
 	}
 
 	public double Fraction(double? value)
