@@ -36,6 +36,7 @@ internal static class WidgetConfigView
 		var titleColor = new UiState<string>(string.IsNullOrWhiteSpace(settings.TitleColor) ? "#d4d4d8" : settings.TitleColor);
 		var valueSize = new UiState<double>(settings.ValueSize);
 		var valueColor = new UiState<string>(string.IsNullOrWhiteSpace(settings.ValueColor) ? settings.AccentColor : settings.ValueColor);
+		var graphColor = new UiState<string>(string.IsNullOrWhiteSpace(settings.GraphColor) ? settings.AccentColor : settings.GraphColor);
 		var minValue = new UiState<double>(settings.MinValue);
 		var maxValue = new UiState<double>(settings.MaxValue);
 		var thresholdsEnabled = new UiState<bool>(settings.ThresholdsEnabled);
@@ -111,6 +112,7 @@ internal static class WidgetConfigView
 						Binding = Bind.To(valueSize)
 					},
 					new UiColorInput { Key = "valueColor", Label = "Number colour", Binding = Bind.To(valueColor) },
+					new UiColorInput { Key = "graphColor", Label = "Graph colour", Binding = Bind.To(graphColor) },
 					new UiStringInput { Key = "subtitle", Label = "Subtitle", Binding = Bind.To(subtitle) },
 					new UiBooleanInput { Key = "showSubtitle", Label = "Show subtitle", Binding = Bind.To(showSubtitle) },
 					new UiBooleanInput { Key = "showCpu", Label = "Show CPU on wide tiles", Binding = Bind.To(showCpu) },

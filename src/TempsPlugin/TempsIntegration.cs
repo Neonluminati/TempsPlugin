@@ -36,6 +36,7 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 		    "titleColor": { "type": "string" },
 		    "valueSize": { "type": "number" },
 		    "valueColor": { "type": "string" },
+		    "graphColor": { "type": "string" },
 		    "minValue": { "type": "number" },
 		    "maxValue": { "type": "number" },
 		    "accentColor": { "type": "string" },
@@ -68,6 +69,7 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 		  "titleColor": "#d4d4d8",
 		  "valueSize": 28,
 		  "valueColor": "#8b5cf6",
+		  "graphColor": "#8b5cf6",
 		  "minValue": 30,
 		  "maxValue": 95,
 		  "accentColor": "#8b5cf6",
@@ -256,40 +258,26 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 
 	private UiStack RamStack(bool sample, WidgetSettings settings)
 	{
-		var modules = Current(sample).Rams;
-		if (modules.Count == 0)
+		var ids = Current(sample).Rams.Select(module => module.Id).ToArray();
+		if (ids.Length == 0)
 		{
-			return new UiStack
-			{
-				Key = "ram-stack",
-				Fill = true,
-				Background = settings.BackgroundColor,
-				Children =
-				[
-					Graph("ram", sample, settings, () => "RAM Temp", () => Current(sample).Ram, () => History(sample, "ram"), 0.72)
-				]
-			};
+			ids = ["ram1", "ram2"];
 		}
 
 		return new UiStack
 		{
 			Key = "ram-stack",
-			Fill = true,
 			Gap = UiSize.FromBasis(0.02, 0.04),
 			Background = settings.BackgroundColor,
-			Children = modules
-				.Select(module =>
-				{
-					var id = module.Id;
-					return (UiElement)Graph(
-						id,
-						sample,
-						settings,
-						() => Current(sample).Module(id)?.Label ?? id,
-						() => Current(sample).Module(id)?.Celsius,
-						() => History(sample, id),
-						0.62);
-				})
+			Children = ids
+				.Select(id => (UiElement)Graph(
+					id,
+					sample,
+					settings,
+					() => Current(sample).Module(id)?.Label ?? (id.StartsWith("ram", StringComparison.OrdinalIgnoreCase) ? $"RAM {id[3..]}" : id),
+					() => Current(sample).Module(id)?.Celsius,
+					() => History(sample, id),
+					0.62))
 				.ToArray()
 		};
 	}
@@ -377,7 +365,7 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 				Key = $"{key}-chart",
 				Fill = true,
 				Points = UiValue.From(() => settings.Normalize(history())),
-				Color = UiValue.From(() => settings.ColorFor(value())),
+				Color = UiValue.From(() => settings.GraphColorFor(value())),
 				PlotTop = 0.66,
 				Thickness = UiSize.Capped(2d / 120d, 2)
 			},
@@ -386,13 +374,25 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 				Key = $"{key}-labels",
 				Fill = true,
 				Padding = 0.08,
-				Justify = UiComponentJustify.Center,
+				Justify = UiComponentJustify.Start,
 				Align = UiComponentAlignments.Stretch,
 				Gap = UiSize.FromBasis(0.02, 0.06),
 				Background = settings.BackgroundColor,
 				Children =
 				[
 					NameRun($"{key}-title", UiText.From(title), settings, scale: scale),
+					NameRun($"{key}-subtitle", settings.ShowSubtitle ? settings.Subtitle : "", settings, 0.08, scale)
+				]
+			},
+			new UiStack
+			{
+				Key = $"{key}-reading",
+				Fill = true,
+				Padding = 0.08,
+				Justify = UiComponentJustify.Center,
+				Align = UiComponentAlignments.Stretch,
+				Children =
+				[
 					new UiTextRun
 					{
 						Key = $"{key}-value",
@@ -403,8 +403,7 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 						Align = UiComponentAlignments.Center,
 						Digits = 4,
 						MaxLines = 1
-					},
-					NameRun($"{key}-subtitle", settings.ShowSubtitle ? settings.Subtitle : "", settings, 0.08, scale)
+					}
 				]
 			}
 		]
@@ -421,7 +420,7 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 				Text = text,
 				Size = UiSize.FromBasis(basis, Math.Max(basis, 0.18)),
 				Role = UiComponentTextRoles.Secondary,
-				Align = UiComponentAlignments.Center,
+				Align = UiComponentAlignments.Start,
 				MaxLines = 1
 			};
 		}
@@ -432,7 +431,7 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 			Text = text,
 			Size = UiSize.FromBasis(basis, Math.Max(basis, 0.18)),
 			Color = settings.NameColor,
-			Align = UiComponentAlignments.Center,
+			Align = UiComponentAlignments.Start,
 			MaxLines = 1
 		};
 	}

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.5
+
+- Draw both RAM slots on one tile again. The stacked layout no longer fails to open.
+- Put the device name back in the top corner. The temperature number stays centred.
+- Add a separate graph colour option.
+
 ## 1.0.4
 
 - Centre the temperature numbers and names on the widget.

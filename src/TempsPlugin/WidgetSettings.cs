@@ -21,6 +21,7 @@ internal sealed class WidgetSettings
 	public string TitleColor { get; init; } = "";
 	public double ValueSize { get; init; } = 28;
 	public string ValueColor { get; init; } = "";
+	public string GraphColor { get; init; } = "";
 	public double MinValue { get; init; } = 30;
 	public double MaxValue { get; init; } = 95;
 	public string AccentColor { get; init; } = "#8b5cf6";
@@ -66,6 +67,7 @@ internal sealed class WidgetSettings
 			TitleColor = ReadString(data, "titleColor") ?? "",
 			ValueSize = ReadNumber(data, "valueSize", 28),
 			ValueColor = ReadString(data, "valueColor") ?? "",
+			GraphColor = ReadString(data, "graphColor") ?? "",
 			MinValue = ReadNumber(data, "minValue", 30),
 			MaxValue = ReadNumber(data, "maxValue", 95),
 			AccentColor = ReadString(data, "accentColor") ?? Default.AccentColor,
@@ -95,6 +97,28 @@ internal sealed class WidgetSettings
 		}
 
 		return string.IsNullOrWhiteSpace(ValueColor) ? AccentColor : ValueColor;
+	}
+
+	public string GraphColorFor(double? celsius)
+	{
+		if (ThresholdsEnabled && celsius is double reading && Thresholds is not null)
+		{
+			string? color = null;
+			foreach (var band in Thresholds.Bands)
+			{
+				if (band.From is null || reading >= band.From)
+				{
+					color = band.Color;
+				}
+			}
+
+			if (!string.IsNullOrWhiteSpace(color))
+			{
+				return color;
+			}
+		}
+
+		return string.IsNullOrWhiteSpace(GraphColor) ? AccentColor : GraphColor;
 	}
 
 	public string NameColor
