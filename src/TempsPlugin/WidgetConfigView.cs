@@ -24,6 +24,10 @@ internal static class WidgetConfigView
 		var subtitle = new UiState<string>(settings.Subtitle);
 		var showSubtitle = new UiState<bool>(settings.ShowSubtitle);
 		var sensor = new UiState<string>(settings.Sensor);
+		var showClock = new UiState<bool>(settings.ShowClock);
+		var showCpuLoad = new UiState<bool>(settings.ShowCpuLoad);
+		var showGpuLoad = new UiState<bool>(settings.ShowGpuLoad);
+		var showRamUsage = new UiState<bool>(settings.ShowRamUsage);
 		var showCpu = new UiState<bool>(settings.ShowCpu);
 		var showGpu = new UiState<bool>(settings.ShowGpu);
 		var showRam = new UiState<bool>(settings.ShowRam);
@@ -128,6 +132,10 @@ internal static class WidgetConfigView
 					},
 					new UiBooleanInput { Key = "showSsd", Label = "Show SSD on wide tiles", Binding = Bind.To(showSsd) },
 					new UiBooleanInput { Key = "showEachSsd", Label = "Show each SSD", Binding = Bind.To(showEachSsd) },
+					new UiBooleanInput { Key = "showClock", Label = "Show clock on the dashboard", Binding = Bind.To(showClock) },
+					new UiBooleanInput { Key = "showCpuLoad", Label = "Show CPU load on the dashboard", Binding = Bind.To(showCpuLoad) },
+					new UiBooleanInput { Key = "showGpuLoad", Label = "Show GPU load on the dashboard", Binding = Bind.To(showGpuLoad) },
+					new UiBooleanInput { Key = "showRamUsage", Label = "Show RAM usage on the dashboard", Binding = Bind.To(showRamUsage) },
 					new UiNumberInput { Key = "minValue", Label = "Minimum", Min = 0, Max = 120, Binding = Bind.To(minValue) },
 					new UiNumberInput { Key = "maxValue", Label = "Maximum", Min = 1, Max = 125, Binding = Bind.To(maxValue) },
 					new UiBooleanInput { Key = "thresholdsEnabled", Label = "Colour thresholds", Binding = Bind.To(thresholdsEnabled) },

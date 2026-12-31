@@ -9,6 +9,10 @@ internal sealed class WidgetSettings
 	public string Subtitle { get; init; } = "";
 	public bool ShowSubtitle { get; init; } = true;
 	public string Sensor { get; init; } = "cpu";
+	public bool ShowClock { get; init; } = true;
+	public bool ShowCpuLoad { get; init; } = true;
+	public bool ShowGpuLoad { get; init; } = true;
+	public bool ShowRamUsage { get; init; } = true;
 	public bool ShowCpu { get; init; } = true;
 	public bool ShowGpu { get; init; } = true;
 	public bool ShowRam { get; init; } = true;
@@ -55,6 +59,10 @@ internal sealed class WidgetSettings
 			Subtitle = ReadString(data, "subtitle") ?? "",
 			ShowSubtitle = ReadBool(data, "showSubtitle", true),
 			Sensor = ReadString(data, "sensor") ?? Default.Sensor,
+			ShowClock = ReadBool(data, "showClock", true),
+			ShowCpuLoad = ReadBool(data, "showCpuLoad", true),
+			ShowGpuLoad = ReadBool(data, "showGpuLoad", true),
+			ShowRamUsage = ReadBool(data, "showRamUsage", true),
 			ShowCpu = ReadBool(data, "showCpu", true),
 			ShowGpu = ReadBool(data, "showGpu", true),
 			ShowRam = ReadBool(data, "showRam", true),
@@ -159,6 +167,20 @@ internal sealed class WidgetSettings
 		var value = Display(celsius);
 		return value is double reading ? $"{Math.Round(reading):0}°" : "—";
 	}
+
+	public IReadOnlyList<double> NormalizeLoad(IReadOnlyList<double> values)
+	{
+		var points = new double[values.Count];
+		for (var i = 0; i < values.Count; i++)
+		{
+			points[i] = Math.Clamp(values[i] / 100d, 0.04, 1);
+		}
+
+		return points;
+	}
+
+	public static string FormatLoad(double? value)
+		=> value is double reading ? $"{Math.Round(reading):0}%" : "—";
 
 	private static string? ReadString(JsonElement data, string key)
 		=> data.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String

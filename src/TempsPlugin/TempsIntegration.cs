@@ -8,6 +8,7 @@ using MacroDeck.Sdk.Widgets;
 using MacroDeck.Ui.Components;
 using MacroDeck.Ui.Config;
 using MacroDeck.Ui.Dsl;
+using MacroDeck.Ui.Model.References;
 using MacroDeck.Ui.Model.Surfaces;
 using MacroDeck.Ui.Runtime;
 using Serilog;
@@ -24,6 +25,10 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 		    "subtitle": { "type": "string" },
 		    "showSubtitle": { "type": "boolean" },
 		    "sensor": { "type": "string" },
+		    "showClock": { "type": "boolean" },
+		    "showCpuLoad": { "type": "boolean" },
+		    "showGpuLoad": { "type": "boolean" },
+		    "showRamUsage": { "type": "boolean" },
 		    "showCpu": { "type": "boolean" },
 		    "showGpu": { "type": "boolean" },
 		    "showRam": { "type": "boolean" },
@@ -57,6 +62,10 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 		  "subtitle": "",
 		  "showSubtitle": true,
 		  "sensor": "cpu",
+		  "showClock": true,
+		  "showCpuLoad": true,
+		  "showGpuLoad": true,
+		  "showRamUsage": true,
 		  "showCpu": true,
 		  "showGpu": true,
 		  "showRam": true,
@@ -83,10 +92,14 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 	private readonly ILogger _logger;
 	private readonly CancellationTokenSource _stop = new();
 	private readonly UiState<TempSnapshot> _reading = new(TempSnapshot.Empty);
+	private readonly UiState<UsageSnapshot> _usage = new(UsageSnapshot.Empty);
 	private readonly UiState<IReadOnlyList<double>> _cpuHistory = new([]);
 	private readonly UiState<IReadOnlyList<double>> _gpuHistory = new([]);
 	private readonly UiState<IReadOnlyList<double>> _ssdHistory = new([]);
 	private readonly UiState<IReadOnlyList<double>> _ramHistory = new([]);
+	private readonly UiState<IReadOnlyList<double>> _cpuLoadHistory = new([]);
+	private readonly UiState<IReadOnlyList<double>> _gpuLoadHistory = new([]);
+	private readonly UiState<IReadOnlyList<double>> _ramUsageHistory = new([]);
 	private readonly ConcurrentDictionary<string, UiState<IReadOnlyList<double>>> _driveHistory = new(StringComparer.OrdinalIgnoreCase);
 	private Task _loop = Task.CompletedTask;
 	private string? _widgetTypeId;
@@ -143,7 +156,7 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 			new WidgetTypeDescriptor(
 				"bar",
 				"Computer Temps",
-				"CPU, GPU, RAM, and each SSD temperature. Stretch it across a row for the full bar.",
+				"CPU, GPU, RAM, and SSD temperatures. Stretch it to two columns and several rows for the full dashboard.",
 				DefaultData: DefaultData,
 				DataSchema: Schema,
 				HasConfiguration: true)
@@ -251,12 +264,18 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 			new UiResponsiveVariant
 			{
 				MinWidth = 1.5,
+				MinHeight = 1.5,
+				Content = Dashboard(sample, settings)
+			},
+			new UiResponsiveVariant
+			{
+				MinWidth = 1.5,
 				Content = Wide(sample, settings)
 			}
 		]
 	};
 
-	private UiStack RamStack(bool sample, WidgetSettings settings)
+	private UiStack RamStack(bool sample, WidgetSettings settings, string prefix = "")
 	{
 		var ids = Current(sample).Rams.Select(module => module.Id).ToArray();
 		if (ids.Length == 0)
@@ -266,12 +285,12 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 
 		return new UiStack
 		{
-			Key = "ram-stack",
+			Key = $"{prefix}ram-stack",
 			Gap = UiSize.FromBasis(0.02, 0.04),
 			Background = settings.BackgroundColor,
 			Children = ids
 				.Select(id => (UiElement)Graph(
-					id,
+					$"{prefix}{id}",
 					sample,
 					settings,
 					() => Current(sample).Module(id)?.Label ?? (id.StartsWith("ram", StringComparison.OrdinalIgnoreCase) ? $"RAM {id[3..]}" : id),
@@ -281,6 +300,205 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 				.ToArray()
 		};
 	}
+
+	private UiGrid Dashboard(bool sample, WidgetSettings settings)
+	{
+		var children = new List<UiElement>();
+		if (settings.ShowClock)
+		{
+			children.Add(ClockCell(settings));
+		}
+
+		if (settings.ShowCpuLoad)
+		{
+			children.Add(LoadGraph(
+				"dash-cpu-load",
+				sample,
+				settings,
+				() => "CPU Load",
+				() => CurrentUsage(sample).CpuName,
+				() => CurrentUsage(sample).CpuLoad,
+				() => LoadHistory(sample, "cpu")));
+		}
+
+		if (settings.ShowCpu)
+		{
+			children.Add(Graph("dash-cpu-temp", sample, settings, () => "CPU Temp", () => Current(sample).Cpu, () => History(sample, "cpu")));
+		}
+
+		if (settings.ShowGpuLoad)
+		{
+			children.Add(LoadGraph(
+				"dash-gpu-load",
+				sample,
+				settings,
+				() => "GPU Load",
+				() => CurrentUsage(sample).GpuName,
+				() => CurrentUsage(sample).GpuLoad,
+				() => LoadHistory(sample, "gpu")));
+		}
+
+		if (settings.ShowGpu)
+		{
+			children.Add(Graph("dash-gpu-temp", sample, settings, () => "GPU Temp", () => Current(sample).Gpu, () => History(sample, "gpu")));
+		}
+
+		if (settings.ShowRamUsage)
+		{
+			children.Add(LoadGraph(
+				"dash-ram-usage",
+				sample,
+				settings,
+				() => "RAM Usage",
+				() => RamUsageSubtitle(CurrentUsage(sample)),
+				() => CurrentUsage(sample).RamPercent,
+				() => LoadHistory(sample, "ram")));
+		}
+
+		if (settings.ShowRam)
+		{
+			children.Add(settings.ShowEachRam || settings.ShowStackedRam
+				? RamStack(sample, settings, "dash-")
+				: Graph("dash-ram-temp", sample, settings, () => "RAM Temp", () => Current(sample).Ram, () => History(sample, "ram")));
+		}
+
+		if (settings.ShowSsd && settings.ShowEachSsd)
+		{
+			foreach (var drive in Current(sample).Ssds)
+			{
+				var id = drive.Id;
+				children.Add(Graph(
+					$"dash-{id}",
+					sample,
+					settings,
+					() => Current(sample).Drive(id)?.Label ?? id,
+					() => Current(sample).Drive(id)?.Celsius,
+					() => History(sample, id)));
+			}
+		}
+		else if (settings.ShowSsd)
+		{
+			children.Add(Graph("dash-ssd-temp", sample, settings, () => "SSD Temp", () => Current(sample).Ssd, () => History(sample, "ssd")));
+		}
+
+		if (children.Count == 0)
+		{
+			children.Add(Graph("dash-temp", sample, settings, () => settings.DisplayTitle(Current(sample)), () => settings.ValueOf(Current(sample)), () => History(sample, settings.Sensor)));
+		}
+
+		return new UiGrid
+		{
+			Key = "dashboard",
+			Columns = 2,
+			Gap = UiSize.FromBasis(0.03, 0.05),
+			Children = children
+		};
+	}
+
+	private static UiStack ClockCell(WidgetSettings settings) => new()
+	{
+		Key = "dash-clock",
+		ColumnSpan = 2,
+		Justify = UiComponentJustify.Center,
+		Align = UiComponentAlignments.Center,
+		Background = settings.BackgroundColor,
+		Children =
+		[
+			new UiDynamicText
+			{
+				Key = "dash-clock-time",
+				Value = UiTimeReference.Now(),
+				Format = UiTimeFormats.Time24Hour,
+				Seconds = true,
+				Size = UiSize.FromBasis(0.16, 0.28),
+				Weight = UiComponentTextWeights.Bold,
+				Color = string.IsNullOrWhiteSpace(settings.NameColor) ? "#ffffff" : settings.NameColor,
+				Align = UiComponentAlignments.Center,
+				RequiredComponentVersion = 2,
+				Fallback = new UiDynamicText
+				{
+					Key = "dash-clock-time-fallback",
+					Value = UiTimeReference.Now(),
+					Format = UiTimeFormats.Time,
+					Seconds = true,
+					Size = UiSize.FromBasis(0.16, 0.28),
+					Weight = UiComponentTextWeights.Bold,
+					Align = UiComponentAlignments.Center
+				}
+			},
+			new UiDynamicText
+			{
+				Key = "dash-clock-date",
+				Value = UiTimeReference.Now(),
+				Format = UiTimeFormats.Date,
+				Size = UiSize.FromBasis(0.08, 0.14),
+				Role = UiComponentTextRoles.Secondary,
+				Align = UiComponentAlignments.Center
+			}
+		]
+	};
+
+	private UiLayer LoadGraph(
+		string key,
+		bool sample,
+		WidgetSettings settings,
+		Func<string> title,
+		Func<string> subtitle,
+		Func<double?> value,
+		Func<IReadOnlyList<double>> history) => new()
+	{
+		Key = key,
+		Fill = true,
+		Children =
+		[
+			new UiChart
+			{
+				Key = $"{key}-chart",
+				Fill = true,
+				Points = UiValue.From(() => settings.NormalizeLoad(history())),
+				Color = UiValue.From(() => string.IsNullOrWhiteSpace(settings.GraphColor) ? settings.AccentColor : settings.GraphColor),
+				PlotTop = 0.66,
+				Thickness = UiSize.Capped(2d / 120d, 2)
+			},
+			new UiStack
+			{
+				Key = $"{key}-labels",
+				Fill = true,
+				Padding = 0.08,
+				Justify = UiComponentJustify.Start,
+				Align = UiComponentAlignments.Stretch,
+				Gap = UiSize.FromBasis(0.02, 0.06),
+				Background = settings.BackgroundColor,
+				Children =
+				[
+					NameRun($"{key}-title", UiText.From(title), settings),
+					NameRun($"{key}-subtitle", UiText.From(() => settings.ShowSubtitle ? subtitle() : ""), settings, 0.08)
+				]
+			},
+			new UiStack
+			{
+				Key = $"{key}-reading",
+				Fill = true,
+				Padding = 0.08,
+				Justify = UiComponentJustify.Center,
+				Align = UiComponentAlignments.Stretch,
+				Children =
+				[
+					new UiTextRun
+					{
+						Key = $"{key}-value",
+						Text = UiText.From(() => WidgetSettings.FormatLoad(value())),
+						Size = UiSize.FromBasis(settings.ValueSize / 100d, Math.Max(settings.ValueSize / 100d, 0.36)),
+						Weight = UiComponentTextWeights.Bold,
+						Color = UiValue.From(() => string.IsNullOrWhiteSpace(settings.ValueColor) ? settings.AccentColor : settings.ValueColor),
+						Align = UiComponentAlignments.Center,
+						Digits = 4,
+						MaxLines = 1
+					}
+				]
+			}
+		]
+	};
 
 	private UiStack Wide(bool sample, WidgetSettings settings) => new()
 	{
@@ -438,6 +656,34 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 
 	private TempSnapshot Current(bool sample) => sample ? TempSnapshot.Sample : _reading.Value;
 
+	private UsageSnapshot CurrentUsage(bool sample) => sample ? UsageSnapshot.Sample : _usage.Value;
+
+	private IReadOnlyList<double> LoadHistory(bool sample, string sensor)
+	{
+		if (sample)
+		{
+			return sensor switch
+			{
+				"gpu" => [12, 14, 18, 16, 22, 19, 17, 21, 18],
+				"ram" => [38, 39, 40, 41, 40, 42, 41, 41, 41],
+				_ => [22, 28, 31, 27, 35, 33, 30, 36, 34]
+			};
+		}
+
+		_ = _usage.Value;
+		return sensor switch
+		{
+			"gpu" => _gpuLoadHistory.Value,
+			"ram" => _ramUsageHistory.Value,
+			_ => _cpuLoadHistory.Value
+		};
+	}
+
+	private static string RamUsageSubtitle(UsageSnapshot usage)
+		=> usage.RamUsedGb is double used && usage.RamTotalGb is double total
+			? $"{used:0.0} / {total:0} GB"
+			: "";
+
 	private IReadOnlyList<double> History(bool sample, string sensor)
 	{
 		if (sample)
@@ -483,11 +729,16 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 		try
 		{
 			var reading = SensorReader.Read();
+			var usage = UsageReader.Read();
 			_reading.Value = reading;
+			_usage.Value = usage;
 			Push(_cpuHistory, reading.Cpu);
 			Push(_gpuHistory, reading.Gpu);
 			Push(_ssdHistory, reading.Ssd);
 			Push(_ramHistory, reading.Ram);
+			Push(_cpuLoadHistory, usage.CpuLoad);
+			Push(_gpuLoadHistory, usage.GpuLoad);
+			Push(_ramUsageHistory, usage.RamPercent);
 			foreach (var drive in reading.Ssds.Concat(reading.Rams))
 			{
 				var history = _driveHistory.GetOrAdd(drive.Id, _ => new UiState<IReadOnlyList<double>>([]));

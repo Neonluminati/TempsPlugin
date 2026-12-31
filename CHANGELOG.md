@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.6
+
+- Stretch the widget to two columns and several rows to show the clock, load, usage, and temperature dashboard.
+- Add dashboard options for the clock, CPU load, GPU load, RAM usage, and each temperature.
+- Keep the existing single-cell, wide-tile, RAM, colour, unit, and threshold settings.
+
 ## 1.0.5
 
 - Draw both RAM slots on one tile again. The stacked layout no longer fails to open.
