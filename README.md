@@ -10,6 +10,7 @@ The same package runs on Linux x64 and Linux arm64.
 
 - A deck widget with CPU, GPU, and SSD temperatures, each with a fill bar.
 - Stretch the widget across a row to get the full bar. A wide tile lists every SSD the kernel reports. A single cell shows the hottest reading.
+- Widget settings for title, subtitle, which sensors to show, the temperature scale, accent colour, thresholds, background, and actions, in the same way as the built-in load graphs.
 - Variables `temps_cpu`, `temps_gpu`, and `temps_ssd` if you want the numbers on other buttons. `temps_ssd` is the hottest SSD.
 
 Supported sensors include AMD and Intel CPU chips, AMD, NVIDIA, and Intel graphics, NVMe drives, and SATA SSDs that publish `drivetemp`. A machine that does not expose one of those sensors shows a dash for that reading.

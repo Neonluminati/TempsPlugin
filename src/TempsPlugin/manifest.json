@@ -3,7 +3,7 @@
   "manifestVersion": 1,
   "id": "dev.neonluminati.temps",
   "name": "Computer Temps",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "A deck bar with CPU, GPU, and SSD temperatures from the Linux hardware sensors on this computer.",
   "icon": "Assets/icon.svg",
   "entrypoints": {

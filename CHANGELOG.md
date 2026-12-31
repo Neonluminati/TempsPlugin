@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1
+
+- Draw the Computer Temps widget again.
+- Add widget settings for title, subtitle, sensors, scale, colours, thresholds, appearance, and actions.
+
 ## 1.0.0
 
 - Add a Computer Temps deck widget for Linux CPU, GPU, and SSD temperatures.
