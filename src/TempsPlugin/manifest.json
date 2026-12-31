@@ -3,8 +3,8 @@
   "manifestVersion": 1,
   "id": "dev.neonluminati.temps",
   "name": "Computer Temps",
-  "version": "1.0.9",
-  "description": "History graphs of CPU, GPU, RAM, and SSD temperatures, plus a stretchable dashboard for load, usage, and the clock.",
+  "version": "1.0.10",
+  "description": "History graphs of CPU, GPU, RAM, SSD, and coolant temperatures, plus a dashboard for load, usage, and the clock.",
   "icon": "Assets/icon.svg",
   "entrypoints": {
     "linux-x64": {
