@@ -36,6 +36,7 @@ internal sealed class WidgetSettings
 	public IReadOnlyDictionary<string, bool> DriveVisible { get; init; } = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
 	public IReadOnlyDictionary<string, bool> ModuleVisible { get; init; } = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
 	public IReadOnlyDictionary<string, string> Names { get; init; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+	public IReadOnlyList<string> ReadingOrder { get; init; } = [];
 
 	public bool Fahrenheit => string.Equals(Unit, "fahrenheit", StringComparison.OrdinalIgnoreCase);
 
@@ -112,7 +113,8 @@ internal sealed class WidgetSettings
 			Thresholds = thresholds,
 			DriveVisible = driveVisible,
 			ModuleVisible = moduleVisible,
-			Names = names
+			Names = names,
+			ReadingOrder = ReadOrder(data)
 		};
 	}
 
@@ -221,6 +223,19 @@ internal sealed class WidgetSettings
 
 	public static string FormatLoad(double? value)
 		=> value is double reading ? $"{Math.Round(reading):0}%" : "—";
+
+	private static IReadOnlyList<string> ReadOrder(JsonElement data)
+	{
+		if (!data.TryGetProperty("readingOrder", out var value) || value.ValueKind != JsonValueKind.Array)
+		{
+			return [];
+		}
+
+		return value.EnumerateArray()
+			.Where(item => item.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(item.GetString()))
+			.Select(item => item.GetString()!)
+			.ToArray();
+	}
 
 	private static string? ReadString(JsonElement data, string key)
 		=> data.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String

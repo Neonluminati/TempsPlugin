@@ -37,6 +37,7 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 		    "stackRam": { "type": "boolean" },
 		    "showSsd": { "type": "boolean" },
 		    "showEachSsd": { "type": "boolean" },
+		    "readingOrder": { "type": "array", "items": { "type": "string" } },
 		    "unit": { "type": "string" },
 		    "titleSize": { "type": "number" },
 		    "titleColor": { "type": "string" },
@@ -314,61 +315,61 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 
 	private UiGrid Dashboard(bool sample, WidgetSettings settings)
 	{
-		var children = new List<UiElement>();
+		var items = new Dictionary<string, UiElement>(StringComparer.OrdinalIgnoreCase);
 		if (settings.ShowClock)
 		{
-			children.Add(ClockCell(settings));
+			items["clock"] = ClockCell(settings);
 		}
 
 		if (settings.ShowCpuLoad)
 		{
-			children.Add(LoadGraph(
+			items["cpuLoad"] = LoadGraph(
 				"dash-cpu-load",
 				sample,
 				settings,
 				() => settings.Name("nameCpuLoad", "CPU Load"),
 				() => CurrentUsage(sample).CpuName,
 				() => CurrentUsage(sample).CpuLoad,
-				() => LoadHistory(sample, "cpu")));
+				() => LoadHistory(sample, "cpu"));
 		}
 
 		if (settings.ShowCpu)
 		{
-			children.Add(Graph("dash-cpu-temp", sample, settings, () => settings.Name("nameCpuTemp", "CPU Temp"), () => Current(sample).Cpu, () => History(sample, "cpu")));
+			items["cpu"] = Graph("dash-cpu-temp", sample, settings, () => settings.Name("nameCpuTemp", "CPU Temp"), () => Current(sample).Cpu, () => History(sample, "cpu"));
 		}
 
 		if (settings.ShowGpuLoad)
 		{
-			children.Add(LoadGraph(
+			items["gpuLoad"] = LoadGraph(
 				"dash-gpu-load",
 				sample,
 				settings,
 				() => settings.Name("nameGpuLoad", "GPU Load"),
 				() => CurrentUsage(sample).GpuName,
 				() => CurrentUsage(sample).GpuLoad,
-				() => LoadHistory(sample, "gpu")));
+				() => LoadHistory(sample, "gpu"));
 		}
 
 		if (settings.ShowGpu)
 		{
-			children.Add(Graph("dash-gpu-temp", sample, settings, () => settings.Name("nameGpuTemp", "GPU Temp"), () => Current(sample).Gpu, () => History(sample, "gpu")));
+			items["gpu"] = Graph("dash-gpu-temp", sample, settings, () => settings.Name("nameGpuTemp", "GPU Temp"), () => Current(sample).Gpu, () => History(sample, "gpu"));
 		}
 
 		if (settings.ShowCoolant)
 		{
-			children.Add(Graph("dash-coolant", sample, settings, () => settings.Name("nameCoolant", "Coolant"), () => Current(sample).Coolant, () => History(sample, "coolant")));
+			items["coolant"] = Graph("dash-coolant", sample, settings, () => settings.Name("nameCoolant", "Coolant"), () => Current(sample).Coolant, () => History(sample, "coolant"));
 		}
 
 		if (settings.ShowRamUsage)
 		{
-			children.Add(LoadGraph(
+			items["ramUsage"] = LoadGraph(
 				"dash-ram-usage",
 				sample,
 				settings,
 				() => settings.Name("nameRamUsage", "RAM Usage"),
 				() => RamUsageSubtitle(CurrentUsage(sample)),
 				() => CurrentUsage(sample).RamPercent,
-				() => LoadHistory(sample, "ram")));
+				() => LoadHistory(sample, "ram"));
 		}
 
 		if (settings.ShowRam && settings.ShowEachRam)
@@ -376,18 +377,18 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 			foreach (var module in Current(sample).Rams.Where(module => settings.IsModuleVisible(module.Id)))
 			{
 				var id = module.Id;
-				children.Add(Graph(
+				items[id] = Graph(
 					$"dash-{id}",
 					sample,
 					settings,
 					() => settings.Name($"nameModule_{id}", Current(sample).Module(id)?.Label ?? id),
 					() => Current(sample).Module(id)?.Celsius,
-					() => History(sample, id)));
+					() => History(sample, id));
 			}
 		}
 		else if (settings.ShowRam)
 		{
-			children.Add(Graph("dash-ram-temp", sample, settings, () => settings.Name("nameRamTemp", "RAM Temp"), () => Current(sample).Ram, () => History(sample, "ram")));
+			items["ram"] = Graph("dash-ram-temp", sample, settings, () => settings.Name("nameRamTemp", "RAM Temp"), () => Current(sample).Ram, () => History(sample, "ram"));
 		}
 
 		if (settings.ShowSsd && settings.ShowEachSsd)
@@ -395,20 +396,21 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 			foreach (var drive in Current(sample).Ssds.Where(drive => settings.IsDriveVisible(drive.Id)))
 			{
 				var id = drive.Id;
-				children.Add(Graph(
+				items[id] = Graph(
 					$"dash-{id}",
 					sample,
 					settings,
 					() => settings.Name($"nameDrive_{id}", Current(sample).Drive(id)?.Label ?? id),
 					() => Current(sample).Drive(id)?.Celsius,
-					() => History(sample, id)));
+					() => History(sample, id));
 			}
 		}
 		else if (settings.ShowSsd)
 		{
-			children.Add(Graph("dash-ssd-temp", sample, settings, () => settings.Name("nameSsdTemp", "SSD Temp"), () => Current(sample).Ssd, () => History(sample, "ssd")));
+			items["ssd"] = Graph("dash-ssd-temp", sample, settings, () => settings.Name("nameSsdTemp", "SSD Temp"), () => Current(sample).Ssd, () => History(sample, "ssd"));
 		}
 
+		var children = ReadingOrder.Apply(ReadingOrder.Resolve(settings.ReadingOrder, Current(sample)), items);
 		if (children.Count == 0)
 		{
 			children.Add(Graph("dash-temp", sample, settings, () => settings.DisplayTitle(Current(sample)), () => settings.ValueOf(Current(sample)), () => History(sample, settings.Sensor)));
@@ -540,20 +542,20 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 
 	private UiElement[] WideGraphs(bool sample, WidgetSettings settings)
 	{
-		var children = new List<UiElement>();
+		var items = new Dictionary<string, UiElement>(StringComparer.OrdinalIgnoreCase);
 		if (settings.ShowCpu)
 		{
-			children.Add(Graph("cpu", sample, settings, () => settings.Name("nameCpuTemp", "CPU Temp"), () => Current(sample).Cpu, () => History(sample, "cpu")));
+			items["cpu"] = Graph("cpu", sample, settings, () => settings.Name("nameCpuTemp", "CPU Temp"), () => Current(sample).Cpu, () => History(sample, "cpu"));
 		}
 
 		if (settings.ShowGpu)
 		{
-			children.Add(Graph("gpu", sample, settings, () => settings.Name("nameGpuTemp", "GPU Temp"), () => Current(sample).Gpu, () => History(sample, "gpu")));
+			items["gpu"] = Graph("gpu", sample, settings, () => settings.Name("nameGpuTemp", "GPU Temp"), () => Current(sample).Gpu, () => History(sample, "gpu"));
 		}
 
 		if (settings.ShowCoolant)
 		{
-			children.Add(Graph("coolant", sample, settings, () => settings.Name("nameCoolant", "Coolant"), () => Current(sample).Coolant, () => History(sample, "coolant")));
+			items["coolant"] = Graph("coolant", sample, settings, () => settings.Name("nameCoolant", "Coolant"), () => Current(sample).Coolant, () => History(sample, "coolant"));
 		}
 
 		if (settings.ShowRam && settings.ShowEachRam)
@@ -561,18 +563,18 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 			foreach (var module in Current(sample).Rams.Where(module => settings.IsModuleVisible(module.Id)))
 			{
 				var id = module.Id;
-				children.Add(Graph(
+				items[id] = Graph(
 					id,
 					sample,
 					settings,
 					() => settings.Name($"nameModule_{id}", Current(sample).Module(id)?.Label ?? id),
 					() => Current(sample).Module(id)?.Celsius,
-					() => History(sample, id)));
+					() => History(sample, id));
 			}
 		}
 		else if (settings.ShowRam)
 		{
-			children.Add(Graph("ram", sample, settings, () => settings.Name("nameRamTemp", "RAM Temp"), () => Current(sample).Ram, () => History(sample, "ram")));
+			items["ram"] = Graph("ram", sample, settings, () => settings.Name("nameRamTemp", "RAM Temp"), () => Current(sample).Ram, () => History(sample, "ram"));
 		}
 
 		if (settings.ShowSsd && settings.ShowEachSsd)
@@ -580,20 +582,21 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 			foreach (var drive in Current(sample).Ssds.Where(drive => settings.IsDriveVisible(drive.Id)))
 			{
 				var id = drive.Id;
-				children.Add(Graph(
+				items[id] = Graph(
 					id,
 					sample,
 					settings,
 					() => settings.Name($"nameDrive_{id}", Current(sample).Drive(id)?.Label ?? id),
 					() => Current(sample).Drive(id)?.Celsius,
-					() => History(sample, id)));
+					() => History(sample, id));
 			}
 		}
 		else if (settings.ShowSsd)
 		{
-			children.Add(Graph("ssd", sample, settings, () => settings.Name("nameSsdTemp", "SSD Temp"), () => Current(sample).Ssd, () => History(sample, "ssd")));
+			items["ssd"] = Graph("ssd", sample, settings, () => settings.Name("nameSsdTemp", "SSD Temp"), () => Current(sample).Ssd, () => History(sample, "ssd"));
 		}
 
+		var children = ReadingOrder.Apply(ReadingOrder.Resolve(settings.ReadingOrder, Current(sample)), items);
 		return children.Count == 0
 			? [Graph("temp", sample, settings, () => settings.DisplayTitle(Current(sample)), () => settings.ValueOf(Current(sample)), () => History(sample, settings.Sensor))]
 			: [.. children];

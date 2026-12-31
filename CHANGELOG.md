@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.9
+
+- Let the reading order on wide tiles and the dashboard be changed in widget settings.
+
 ## 1.0.8
 
 - Put graph names back in the top left.

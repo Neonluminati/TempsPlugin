@@ -36,6 +36,7 @@ internal static class WidgetConfigView
 		var stackRam = new UiState<bool>(settings.ShowStackedRam);
 		var showSsd = new UiState<bool>(settings.ShowSsd);
 		var showEachSsd = new UiState<bool>(settings.ShowEachSsd);
+		var readingOrder = new UiState<IReadOnlyList<string>>(ReadingOrder.Resolve(settings.ReadingOrder, snapshot));
 		var unit = new UiState<string>(settings.Fahrenheit ? "fahrenheit" : "celsius");
 		var titleSize = new UiState<double>(settings.TitleSize);
 		var titleColor = new UiState<string>(string.IsNullOrWhiteSpace(settings.TitleColor) ? "#d4d4d8" : settings.TitleColor);
@@ -131,6 +132,17 @@ internal static class WidgetConfigView
 					new UiBooleanInput { Key = "showCpuLoad", Label = "Show CPU load on the dashboard", Binding = Bind.To(showCpuLoad) },
 					new UiBooleanInput { Key = "showGpuLoad", Label = "Show GPU load on the dashboard", Binding = Bind.To(showGpuLoad) },
 					new UiBooleanInput { Key = "showRamUsage", Label = "Show RAM usage on the dashboard", Binding = Bind.To(showRamUsage) },
+					new UiMultiSelectInput
+					{
+						Key = "readingOrder",
+						Label = "Reading order",
+						Description = "Drag the readings into the order they should appear on wide tiles and the dashboard. The show switches still choose which ones are visible.",
+						Reorderable = true,
+						Binding = Bind.To(readingOrder),
+						Options = ReadingOrder.Choices(snapshot, settings)
+							.Select(choice => UiOption.Of(choice.Id, choice.Label))
+							.ToArray()
+					},
 					NameField("nameCpuLoad", "CPU load name", settings.Name("nameCpuLoad", "CPU Load")),
 					NameField("nameCpuTemp", "CPU temp name", settings.Name("nameCpuTemp", "CPU Temp")),
 					NameField("nameGpuLoad", "GPU load name", settings.Name("nameGpuLoad", "GPU Load")),
