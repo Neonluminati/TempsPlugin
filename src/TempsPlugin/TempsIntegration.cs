@@ -265,7 +265,12 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 			{
 				MinWidth = 1.5,
 				MinHeight = 1.5,
-				Content = Dashboard(sample, settings)
+				Content = new UiStack
+				{
+					Key = "dashboard-root",
+					Background = settings.BackgroundColor,
+					Children = [Dashboard(sample, settings)]
+				}
 			},
 			new UiResponsiveVariant
 			{
@@ -286,14 +291,14 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 		return new UiStack
 		{
 			Key = $"{prefix}ram-stack",
-			Gap = UiSize.FromBasis(0.02, 0.04),
+			Gap = UiSize.FromBasis(0.04, 0.08),
 			Background = settings.BackgroundColor,
 			Children = ids
 				.Select(id => (UiElement)Graph(
 					$"{prefix}{id}",
 					sample,
 					settings,
-					() => Current(sample).Module(id)?.Label ?? (id.StartsWith("ram", StringComparison.OrdinalIgnoreCase) ? $"RAM {id[3..]}" : id),
+					() => settings.Name($"nameModule_{id}", Current(sample).Module(id)?.Label ?? (id.StartsWith("ram", StringComparison.OrdinalIgnoreCase) ? $"RAM {id[3..]}" : id)),
 					() => Current(sample).Module(id)?.Celsius,
 					() => History(sample, id),
 					0.62))
@@ -315,7 +320,7 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 				"dash-cpu-load",
 				sample,
 				settings,
-				() => "CPU Load",
+				() => settings.Name("nameCpuLoad", "CPU Load"),
 				() => CurrentUsage(sample).CpuName,
 				() => CurrentUsage(sample).CpuLoad,
 				() => LoadHistory(sample, "cpu")));
@@ -323,7 +328,7 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 
 		if (settings.ShowCpu)
 		{
-			children.Add(Graph("dash-cpu-temp", sample, settings, () => "CPU Temp", () => Current(sample).Cpu, () => History(sample, "cpu")));
+			children.Add(Graph("dash-cpu-temp", sample, settings, () => settings.Name("nameCpuTemp", "CPU Temp"), () => Current(sample).Cpu, () => History(sample, "cpu")));
 		}
 
 		if (settings.ShowGpuLoad)
@@ -332,7 +337,7 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 				"dash-gpu-load",
 				sample,
 				settings,
-				() => "GPU Load",
+				() => settings.Name("nameGpuLoad", "GPU Load"),
 				() => CurrentUsage(sample).GpuName,
 				() => CurrentUsage(sample).GpuLoad,
 				() => LoadHistory(sample, "gpu")));
@@ -340,7 +345,7 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 
 		if (settings.ShowGpu)
 		{
-			children.Add(Graph("dash-gpu-temp", sample, settings, () => "GPU Temp", () => Current(sample).Gpu, () => History(sample, "gpu")));
+			children.Add(Graph("dash-gpu-temp", sample, settings, () => settings.Name("nameGpuTemp", "GPU Temp"), () => Current(sample).Gpu, () => History(sample, "gpu")));
 		}
 
 		if (settings.ShowRamUsage)
@@ -349,36 +354,48 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 				"dash-ram-usage",
 				sample,
 				settings,
-				() => "RAM Usage",
+				() => settings.Name("nameRamUsage", "RAM Usage"),
 				() => RamUsageSubtitle(CurrentUsage(sample)),
 				() => CurrentUsage(sample).RamPercent,
 				() => LoadHistory(sample, "ram")));
 		}
 
-		if (settings.ShowRam)
+		if (settings.ShowRam && settings.ShowEachRam)
 		{
-			children.Add(settings.ShowEachRam || settings.ShowStackedRam
-				? RamStack(sample, settings, "dash-")
-				: Graph("dash-ram-temp", sample, settings, () => "RAM Temp", () => Current(sample).Ram, () => History(sample, "ram")));
+			foreach (var module in Current(sample).Rams.Where(module => settings.IsModuleVisible(module.Id)))
+			{
+				var id = module.Id;
+				children.Add(Graph(
+					$"dash-{id}",
+					sample,
+					settings,
+					() => settings.Name($"nameModule_{id}", Current(sample).Module(id)?.Label ?? id),
+					() => Current(sample).Module(id)?.Celsius,
+					() => History(sample, id)));
+			}
+		}
+		else if (settings.ShowRam)
+		{
+			children.Add(Graph("dash-ram-temp", sample, settings, () => settings.Name("nameRamTemp", "RAM Temp"), () => Current(sample).Ram, () => History(sample, "ram")));
 		}
 
 		if (settings.ShowSsd && settings.ShowEachSsd)
 		{
-			foreach (var drive in Current(sample).Ssds)
+			foreach (var drive in Current(sample).Ssds.Where(drive => settings.IsDriveVisible(drive.Id)))
 			{
 				var id = drive.Id;
 				children.Add(Graph(
 					$"dash-{id}",
 					sample,
 					settings,
-					() => Current(sample).Drive(id)?.Label ?? id,
+					() => settings.Name($"nameDrive_{id}", Current(sample).Drive(id)?.Label ?? id),
 					() => Current(sample).Drive(id)?.Celsius,
 					() => History(sample, id)));
 			}
 		}
 		else if (settings.ShowSsd)
 		{
-			children.Add(Graph("dash-ssd-temp", sample, settings, () => "SSD Temp", () => Current(sample).Ssd, () => History(sample, "ssd")));
+			children.Add(Graph("dash-ssd-temp", sample, settings, () => settings.Name("nameSsdTemp", "SSD Temp"), () => Current(sample).Ssd, () => History(sample, "ssd")));
 		}
 
 		if (children.Count == 0)
@@ -389,8 +406,9 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 		return new UiGrid
 		{
 			Key = "dashboard",
+			Fill = true,
 			Columns = 2,
-			Gap = UiSize.FromBasis(0.03, 0.05),
+			Gap = UiSize.FromBasis(0.06, 0.1),
 			Children = children
 		};
 	}
@@ -514,50 +532,50 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 		var children = new List<UiElement>();
 		if (settings.ShowCpu)
 		{
-			children.Add(Graph("cpu", sample, settings, () => "CPU Temp", () => Current(sample).Cpu, () => History(sample, "cpu")));
+			children.Add(Graph("cpu", sample, settings, () => settings.Name("nameCpuTemp", "CPU Temp"), () => Current(sample).Cpu, () => History(sample, "cpu")));
 		}
 
 		if (settings.ShowGpu)
 		{
-			children.Add(Graph("gpu", sample, settings, () => "GPU Temp", () => Current(sample).Gpu, () => History(sample, "gpu")));
+			children.Add(Graph("gpu", sample, settings, () => settings.Name("nameGpuTemp", "GPU Temp"), () => Current(sample).Gpu, () => History(sample, "gpu")));
 		}
 
 		if (settings.ShowRam && settings.ShowEachRam)
 		{
-			foreach (var module in Current(sample).Rams)
+			foreach (var module in Current(sample).Rams.Where(module => settings.IsModuleVisible(module.Id)))
 			{
 				var id = module.Id;
 				children.Add(Graph(
 					id,
 					sample,
 					settings,
-					() => Current(sample).Module(id)?.Label ?? id,
+					() => settings.Name($"nameModule_{id}", Current(sample).Module(id)?.Label ?? id),
 					() => Current(sample).Module(id)?.Celsius,
 					() => History(sample, id)));
 			}
 		}
 		else if (settings.ShowRam)
 		{
-			children.Add(Graph("ram", sample, settings, () => "RAM Temp", () => Current(sample).Ram, () => History(sample, "ram")));
+			children.Add(Graph("ram", sample, settings, () => settings.Name("nameRamTemp", "RAM Temp"), () => Current(sample).Ram, () => History(sample, "ram")));
 		}
 
 		if (settings.ShowSsd && settings.ShowEachSsd)
 		{
-			foreach (var drive in Current(sample).Ssds)
+			foreach (var drive in Current(sample).Ssds.Where(drive => settings.IsDriveVisible(drive.Id)))
 			{
 				var id = drive.Id;
 				children.Add(Graph(
 					id,
 					sample,
 					settings,
-					() => Current(sample).Drive(id)?.Label ?? id,
+					() => settings.Name($"nameDrive_{id}", Current(sample).Drive(id)?.Label ?? id),
 					() => Current(sample).Drive(id)?.Celsius,
 					() => History(sample, id)));
 			}
 		}
 		else if (settings.ShowSsd)
 		{
-			children.Add(Graph("ssd", sample, settings, () => "SSD Temp", () => Current(sample).Ssd, () => History(sample, "ssd")));
+			children.Add(Graph("ssd", sample, settings, () => settings.Name("nameSsdTemp", "SSD Temp"), () => Current(sample).Ssd, () => History(sample, "ssd")));
 		}
 
 		return children.Count == 0
@@ -638,7 +656,7 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 				Text = text,
 				Size = UiSize.FromBasis(basis, Math.Max(basis, 0.18)),
 				Role = UiComponentTextRoles.Secondary,
-				Align = UiComponentAlignments.Start,
+				Align = UiComponentAlignments.End,
 				MaxLines = 1
 			};
 		}
@@ -649,7 +667,7 @@ public sealed class TempsIntegration : IPluginIntegration, IWidgetTypeProvider, 
 			Text = text,
 			Size = UiSize.FromBasis(basis, Math.Max(basis, 0.18)),
 			Color = settings.NameColor,
-			Align = UiComponentAlignments.Start,
+			Align = UiComponentAlignments.End,
 			MaxLines = 1
 		};
 	}

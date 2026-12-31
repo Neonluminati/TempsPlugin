@@ -47,15 +47,8 @@ internal static class WidgetConfigView
 		var thresholds = new UiState<UiThresholds>(settings.Thresholds ?? DefaultThresholds());
 		var flows = new UiState<JsonElement>(ReadFlows(data));
 		var options = SensorOptions(snapshot, settings.Sensor);
-
-		return new UiWidgetConfiguration
+		var fields = new List<UiElement>
 		{
-			Key = "root",
-			Properties = new UiWidgetProperties
-			{
-				Key = "properties",
-				Children =
-				[
 					new UiChoiceInput
 					{
 						Key = "sensor",
@@ -136,34 +129,86 @@ internal static class WidgetConfigView
 					new UiBooleanInput { Key = "showCpuLoad", Label = "Show CPU load on the dashboard", Binding = Bind.To(showCpuLoad) },
 					new UiBooleanInput { Key = "showGpuLoad", Label = "Show GPU load on the dashboard", Binding = Bind.To(showGpuLoad) },
 					new UiBooleanInput { Key = "showRamUsage", Label = "Show RAM usage on the dashboard", Binding = Bind.To(showRamUsage) },
-					new UiNumberInput { Key = "minValue", Label = "Minimum", Min = 0, Max = 120, Binding = Bind.To(minValue) },
-					new UiNumberInput { Key = "maxValue", Label = "Maximum", Min = 1, Max = 125, Binding = Bind.To(maxValue) },
-					new UiBooleanInput { Key = "thresholdsEnabled", Label = "Colour thresholds", Binding = Bind.To(thresholdsEnabled) },
-					new UiThresholdsInput
-					{
-						Key = "thresholds",
-						Label = "Thresholds",
-						Binding = Bind.To(thresholds),
-						Min = 0,
-						Max = 125,
-						Step = 1,
-						Unit = "°C",
-						DefaultValue = DefaultThresholds(),
-						SupportsReset = true
-					},
-					UiWidgetAppearance.Section(
-						data,
-						UiWidgetAppearanceFields.BackgroundColor
-						| UiWidgetAppearanceFields.TransparentBackground
-						| UiWidgetAppearanceFields.AccentColor
-						| UiWidgetAppearanceFields.Border)
-				]
+					NameField("nameCpuLoad", "CPU load name", settings.Name("nameCpuLoad", "CPU Load")),
+					NameField("nameCpuTemp", "CPU temp name", settings.Name("nameCpuTemp", "CPU Temp")),
+					NameField("nameGpuLoad", "GPU load name", settings.Name("nameGpuLoad", "GPU Load")),
+					NameField("nameGpuTemp", "GPU temp name", settings.Name("nameGpuTemp", "GPU Temp")),
+					NameField("nameRamUsage", "RAM usage name", settings.Name("nameRamUsage", "RAM Usage")),
+					NameField("nameRamTemp", "RAM temp name", settings.Name("nameRamTemp", "RAM Temp")),
+					NameField("nameSsdTemp", "SSD temp name", settings.Name("nameSsdTemp", "SSD Temp"))
+		};
+
+		foreach (var module in snapshot.Rams)
+		{
+			var shown = new UiState<bool>(settings.IsModuleVisible(module.Id));
+			fields.Add(new UiBooleanInput
+			{
+				Key = $"showModule_{module.Id}",
+				Label = $"Show {module.ChoiceLabel}",
+				Binding = Bind.To(shown)
+			});
+			fields.Add(NameField($"nameModule_{module.Id}", $"{module.Label} name", settings.Name($"nameModule_{module.Id}", module.Label)));
+		}
+
+		foreach (var drive in snapshot.Ssds)
+		{
+			var shown = new UiState<bool>(settings.IsDriveVisible(drive.Id));
+			fields.Add(new UiBooleanInput
+			{
+				Key = $"showDrive_{drive.Id}",
+				Label = $"Show {drive.ChoiceLabel}",
+				Binding = Bind.To(shown)
+			});
+			fields.Add(NameField($"nameDrive_{drive.Id}", $"{drive.Label} name", settings.Name($"nameDrive_{drive.Id}", drive.Label)));
+		}
+
+		fields.Add(new UiNumberInput { Key = "minValue", Label = "Minimum", Min = 0, Max = 120, Binding = Bind.To(minValue) });
+		fields.Add(new UiNumberInput { Key = "maxValue", Label = "Maximum", Min = 1, Max = 125, Binding = Bind.To(maxValue) });
+		fields.Add(new UiBooleanInput { Key = "thresholdsEnabled", Label = "Colour thresholds", Binding = Bind.To(thresholdsEnabled) });
+		fields.Add(new UiThresholdsInput
+		{
+			Key = "thresholds",
+			Label = "Thresholds",
+			Binding = Bind.To(thresholds),
+			Min = 0,
+			Max = 125,
+			Step = 1,
+			Unit = "°C",
+			DefaultValue = DefaultThresholds(),
+			SupportsReset = true
+		});
+		fields.Add(UiWidgetAppearance.Section(
+			data,
+			UiWidgetAppearanceFields.BackgroundColor
+			| UiWidgetAppearanceFields.TransparentBackground
+			| UiWidgetAppearanceFields.AccentColor
+			| UiWidgetAppearanceFields.Border));
+
+		return new UiWidgetConfiguration
+		{
+			Key = "root",
+			Properties = new UiWidgetProperties
+			{
+				Key = "properties",
+				Children = fields
 			},
 			Editor = new UiWidgetEditor
 			{
 				Key = "editor",
 				Children = [new UiActionsListEditor { Key = "flows", Binding = Bind.To(flows), CanRun = true }]
 			}
+		};
+	}
+
+	private static UiStringInput NameField(string key, string label, string value)
+	{
+		var state = new UiState<string>(value);
+		return new UiStringInput
+		{
+			Key = key,
+			Label = label,
+			Placeholder = value,
+			Binding = Bind.To(state)
 		};
 	}
 

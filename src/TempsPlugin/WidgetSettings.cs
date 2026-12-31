@@ -32,6 +32,9 @@ internal sealed class WidgetSettings
 	public string BackgroundColor { get; init; } = "transparent";
 	public bool ThresholdsEnabled { get; init; }
 	public UiThresholds? Thresholds { get; init; }
+	public IReadOnlyDictionary<string, bool> DriveVisible { get; init; } = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+	public IReadOnlyDictionary<string, bool> ModuleVisible { get; init; } = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+	public IReadOnlyDictionary<string, string> Names { get; init; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
 	public bool Fahrenheit => string.Equals(Unit, "fahrenheit", StringComparison.OrdinalIgnoreCase);
 
@@ -51,6 +54,29 @@ internal sealed class WidgetSettings
 		if (data.TryGetProperty("thresholds", out var raw))
 		{
 			UiThresholds.TryParse(raw, out thresholds);
+		}
+
+		var driveVisible = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+		var moduleVisible = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+		var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+		foreach (var property in data.EnumerateObject())
+		{
+			if (property.Name.StartsWith("showDrive_", StringComparison.OrdinalIgnoreCase)
+				&& property.Value.ValueKind is JsonValueKind.True or JsonValueKind.False)
+			{
+				driveVisible[property.Name["showDrive_".Length..]] = property.Value.GetBoolean();
+			}
+			else if (property.Name.StartsWith("showModule_", StringComparison.OrdinalIgnoreCase)
+				&& property.Value.ValueKind is JsonValueKind.True or JsonValueKind.False)
+			{
+				moduleVisible[property.Name["showModule_".Length..]] = property.Value.GetBoolean();
+			}
+			else if (property.Name.StartsWith("name", StringComparison.OrdinalIgnoreCase)
+				&& property.Value.ValueKind == JsonValueKind.String
+				&& property.Value.GetString() is string name)
+			{
+				names[property.Name] = name;
+			}
 		}
 
 		return new WidgetSettings
@@ -81,9 +107,21 @@ internal sealed class WidgetSettings
 			AccentColor = ReadString(data, "accentColor") ?? Default.AccentColor,
 			BackgroundColor = ReadString(data, "backgroundColor") ?? "transparent",
 			ThresholdsEnabled = ReadBool(data, "thresholdsEnabled", false),
-			Thresholds = thresholds
+			Thresholds = thresholds,
+			DriveVisible = driveVisible,
+			ModuleVisible = moduleVisible,
+			Names = names
 		};
 	}
+
+	public bool IsDriveVisible(string id)
+		=> !DriveVisible.TryGetValue(id, out var shown) || shown;
+
+	public bool IsModuleVisible(string id)
+		=> !ModuleVisible.TryGetValue(id, out var shown) || shown;
+
+	public string Name(string key, string fallback)
+		=> Names.TryGetValue(key, out var name) && !string.IsNullOrWhiteSpace(name) ? name : fallback;
 
 	public string ColorFor(double? celsius)
 	{

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.7
+
+- List each SSD and RAM module so it can be shown or hidden, with a custom name.
+- Give each RAM module its own dashboard cell and add more space between readings.
+- Move graph names to the top right and allow those names to be edited.
+- Make a transparent dashboard background clear the tile face as well.
+
 ## 1.0.6
 
 - Stretch the widget to two columns and several rows to show the clock, load, usage, and temperature dashboard.
